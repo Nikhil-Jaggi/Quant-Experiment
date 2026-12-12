@@ -1,0 +1,30 @@
+{
+  "benchmark": {
+    "strategy": "benchmark_buy_and_hold",
+    "cagr": -0.0373,
+    "annual_volatility": 0.1395,
+    "sharpe": -0.203,
+    "sortino": -0.206,
+    "calmar": -0.143,
+    "max_drawdown": -0.2608,
+    "var_95": -0.015,
+    "cvar_95": -0.0175,
+    "annual_turnover": 0.33,
+    "beta_vs_bench": 1.0,
+    "corr_vs_bench": 1.0
+  },
+  "week01_momentum": {
+    "strategy": "week01_cross_sectional_momentum",
+    "cagr": 0.0004,
+    "annual_volatility": 0.0528,
+    "sharpe": 0.034,
+    "sortino": 0.029,
+    "calmar": 0.004,
+    "max_drawdown": -0.0842,
+    "var_95": -0.0058,
+    "cvar_95": -0.0077,
+    "annual_turnover": 32.6,
+    "beta_vs_bench": -0.011,
+    "corr_vs_bench": -0.026
+  }
+}

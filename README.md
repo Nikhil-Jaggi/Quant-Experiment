@@ -39,6 +39,11 @@ result = BacktestEngine(BacktestConfig(cost_bps=5.0)).run(market.prices, strateg
 print(result.summary())
 ```
 
-## Research Cadence
+## Latest Research Findings
 
-See [STRATEGIES.md](STRATEGIES.md) for the active weekly research queue and [LEADERBOARD.md](LEADERBOARD.md) for current benchmark results.
+**Week 01 — Cross-Sectional Momentum vs. S&P-Style Buy-and-Hold** (`seed=42`, 20 assets, 3-year panel, 7 bps friction):
+- **Drawdown & Tail Risk**: Momentum cut Max Drawdown by **68%** (`-8.42%` vs. `-26.08%` for Buy-and-Hold) and compressed daily 95% CVaR from `-1.75%` to `-0.77%`.
+- **Market Neutrality**: Achieved near-zero market beta (**`-0.011`**) and outperformed Buy-and-Hold by **+377 bps/yr** (`+0.04%` vs. `-3.73%` CAGR).
+- **Key Bottleneck Identified**: Daily rank rebalancing drives **32.6x/yr** turnover (~2.28%/yr cost drag), which is the primary target for Week 01's upcoming refinements (rebalance cadence + volatility scaling).
+
+See [LEADERBOARD.md](LEADERBOARD.md), [Week 01 Research Findings](docs/strategies/week01_momentum_findings.md), and [STRATEGIES.md](STRATEGIES.md).
