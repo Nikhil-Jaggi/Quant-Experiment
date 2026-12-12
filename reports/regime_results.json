@@ -1,0 +1,92 @@
+{
+  "multi_regime_overall": {
+    "benchmark": {
+      "strategy": "benchmark_buy_and_hold",
+      "cagr": -0.0435,
+      "annual_volatility": 0.1539,
+      "sharpe": -0.212,
+      "sortino": -0.21,
+      "calmar": -0.133,
+      "max_drawdown": -0.3266,
+      "var_95": -0.0155,
+      "cvar_95": -0.022,
+      "annual_turnover": 0.33
+    },
+    "week01_momentum": {
+      "strategy": "week01_cross_sectional_momentum",
+      "cagr": 0.0459,
+      "annual_volatility": 0.0585,
+      "sharpe": 0.796,
+      "sortino": 0.707,
+      "calmar": 0.675,
+      "max_drawdown": -0.068,
+      "var_95": -0.0054,
+      "cvar_95": -0.0081,
+      "annual_turnover": 52.07
+    }
+  },
+  "by_regime": [
+    {
+      "key": "y1_bull",
+      "label": "Year 1 \u2014 Bull Expansion",
+      "short_label": "Year 1: Bull Rally",
+      "period_tag": "2023 (Low-Vol Rally)",
+      "bench_return": 0.0748,
+      "mom_return": -0.0507,
+      "bench_sharpe": 0.894,
+      "mom_sharpe": -1.345,
+      "bench_max_dd": -0.0677,
+      "mom_max_dd": -0.0509
+    },
+    {
+      "key": "y2_bear",
+      "label": "Year 2 \u2014 Rate-Hike Bear Shock",
+      "short_label": "Year 2: Bear + Crash",
+      "period_tag": "2024 (Inflation / High-Vol)",
+      "bench_return": -0.1912,
+      "mom_return": 0.1069,
+      "bench_sharpe": -0.868,
+      "mom_sharpe": 1.642,
+      "bench_max_dd": -0.3266,
+      "mom_max_dd": -0.0305
+    },
+    {
+      "key": "y3_recovery",
+      "label": "Year 3 \u2014 Dispersion Recovery",
+      "short_label": "Year 3: Dispersion",
+      "period_tag": "2025 (Leader-Led Rebound)",
+      "bench_return": 0.0067,
+      "mom_return": 0.0888,
+      "bench_sharpe": 0.116,
+      "mom_sharpe": 1.261,
+      "bench_max_dd": -0.1172,
+      "mom_max_dd": -0.0482
+    }
+  ],
+  "standard_benchmark": {
+    "benchmark": {
+      "strategy": "benchmark_buy_and_hold",
+      "cagr": -0.0373,
+      "annual_volatility": 0.1395,
+      "sharpe": -0.203,
+      "sortino": -0.206,
+      "calmar": -0.143,
+      "max_drawdown": -0.2608,
+      "var_95": -0.015,
+      "cvar_95": -0.0175,
+      "annual_turnover": 0.33
+    },
+    "week01_momentum": {
+      "strategy": "week01_cross_sectional_momentum",
+      "cagr": 0.0004,
+      "annual_volatility": 0.0528,
+      "sharpe": 0.034,
+      "sortino": 0.029,
+      "calmar": 0.004,
+      "max_drawdown": -0.0842,
+      "var_95": -0.0058,
+      "cvar_95": -0.0077,
+      "annual_turnover": 32.6
+    }
+  }
+}
