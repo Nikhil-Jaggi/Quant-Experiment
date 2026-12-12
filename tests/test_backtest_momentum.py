@@ -3,6 +3,7 @@ import pytest
 
 from quantforge.backtest.engine import BacktestConfig, BacktestEngine
 from quantforge.data.synthetic import MarketConfig, generate_correlated_market
+from quantforge.strategies.benchmark import BuyAndHoldBenchmark
 from quantforge.strategies.week01_momentum import CrossSectionalMomentum
 
 
@@ -40,3 +41,12 @@ def test_backtest_engine_applies_costs_and_next_bar_lag() -> None:
 def test_momentum_validates_parameters() -> None:
     with pytest.raises(ValueError, match="lookback_days"):
         CrossSectionalMomentum(lookback_days=21, skip_days=21)
+
+
+def test_buy_and_hold_benchmark_weights_sum_to_one() -> None:
+    market = generate_correlated_market(MarketConfig(n_assets=10, n_days=60, seed=11))
+    bench = BuyAndHoldBenchmark()
+    weights = bench.generate_weights(market.prices)
+    assert np.allclose(weights.sum(axis=1).to_numpy(), 1.0, atol=1e-12)
+    result = BacktestEngine().run(market.prices, bench)
+    assert result.strategy_name == "benchmark_buy_and_hold"
