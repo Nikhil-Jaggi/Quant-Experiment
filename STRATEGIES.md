@@ -4,6 +4,15 @@ Each ISO week focuses on designing, refining, stress-testing, and benchmarking o
 
 ## Active Week
 
+- **Week 02 (`completed`)**: Statistical Arbitrage — Cointegrated Pairs Trading (Engle-Granger + z-score entry/exit)
+  - [x] Pure NumPy/SciPy two-step Engle-Granger cointegration & MacKinnon finite-sample p-value engine
+  - [x] Cointegrated multi-asset market generator (`generate_cointegrated_market`) with OU spreads & decoys
+  - [x] Refined pairs trading (252d formation, half-life filter, disjoint pairs, `stop_z` cooldown, inv-vol, vol-target & DD brake)
+  - [x] Cost sensitivity sweep, walk-forward OOS validation, parameter stability grid, & 6-seed Monte Carlo
+  - [x] Publish Week 02 research tearsheet & update `LEADERBOARD.md`
+
+## Completed Archive
+
 - **Week 01 (`completed`)**: Cross-Sectional Momentum (12-1 / 6-1 skip-month)
   - [x] Baseline long-short rank momentum strategy + unit tests
   - [x] Volatility scaling & drawdown circuit-breaker refinement
@@ -13,7 +22,6 @@ Each ISO week focuses on designing, refining, stress-testing, and benchmarking o
 
 ## Upcoming Queue
 
-- **Week 02 (`queued`)**: Statistical Arbitrage — Cointegrated Pairs Trading (Engle-Granger + z-score entry/exit)
 - **Week 03 (`queued`)**: Time-Series Momentum (Volatility-Targeted Trend Following)
 - **Week 04 (`queued`)**: Hierarchical Risk Parity (HRP) with Macro Volatility Regime Filter
 - **Week 05 (`queued`)**: Dynamic Hedge-Ratio Mean Reversion (Kalman Filter)

@@ -3,5 +3,19 @@
 from quantforge.strategies.base import Strategy
 from quantforge.strategies.benchmark import BuyAndHoldBenchmark
 from quantforge.strategies.week01_momentum import CrossSectionalMomentum
+from quantforge.strategies.week02_pairs import (
+    CointegratedPairsTrading,
+    EngleGrangerResult,
+    engle_granger_test,
+    select_cointegrated_pairs,
+)
 
-__all__ = ["BuyAndHoldBenchmark", "CrossSectionalMomentum", "Strategy"]
+__all__ = [
+    "BuyAndHoldBenchmark",
+    "CointegratedPairsTrading",
+    "CrossSectionalMomentum",
+    "EngleGrangerResult",
+    "Strategy",
+    "engle_granger_test",
+    "select_cointegrated_pairs",
+]

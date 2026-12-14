@@ -31,7 +31,8 @@ flowchart LR
 | **Ref** | **S&P-Style Buy & Hold** | Passive Benchmark | Reference | -4.35% | -0.212 | -32.66% | Fully invested equal-weight market holding |
 | **01** | **Cross-Sectional Momentum (Baseline)** | Long/Short Equity | Baseline | +4.58% | +0.882 | -4.42% | 126-21 daily rebalance (`33.3x` turnover) |
 | **01** | **Cross-Sectional Momentum (Refined)** | Long/Short Equity | **Completed** | **+7.30%** | **+1.274** | **-5.27%** | Biweekly + rank buffer + inv-vol + 6% vol target + `-6%` DD brake (`10.2x` turn) |
-| **02** | Cointegrated Pairs Trading | Stat-Arb | Queued | — | — | — | Engle-Granger spread z-score mean reversion |
+| **02** | **Cointegrated Pairs (Baseline)** | Stat-Arb | Baseline | +2.64% *(Coint)* | +0.641 | -4.97% | 126d Engle-Granger (`p<0.05`, `entry_z=2.0`, `exit_z=0.5`, `14.7x` turn) |
+| **02** | **Cointegrated Pairs (Refined)** | Stat-Arb | **Completed** | **+5.22%** *(Coint)* | **+1.630** | **-2.24%** | 252d EG + `p<0.02` + half-life `[2,20]` + disjoint + `stop_z` + 6% vol target + `-5%` DD brake |
 | **03** | Vol-Targeted Trend Following | Time-Series Mom. | Queued | — | — | — | Volatility-scaled directional trend signals |
 | **04** | Hierarchical Risk Parity (HRP) | Portfolio Opt. (OR) | Queued | — | — | — | Clustering-based risk allocation + regime filter |
 | **05** | Kalman Filter Mean Reversion | Adaptive Stat-Arb | Queued | — | — | — | Dynamic online hedge-ratio estimation |
@@ -54,7 +55,18 @@ Evaluated on a continuous 3-year multi-regime panel (20 correlated assets, 756 t
 | **Year 3 — Dispersion Recovery + V-Reversal** | Wide winner/laggard spread plus a sudden **V-shaped reversal shock** where laggards bounced | +0.67% (-11.72%) | +6.86% (-3.45%) | **+8.79%** (-4.66%) | **Refined Momentum** — Cross-sectional dispersion + `-6%` drawdown brake fueled `+1.470` Sharpe through the reversal. |
 | **Full 3-Year Multi-Regime Total** | Combined cycle across rally, crash, and recovery | -4.35%/yr (-32.66%) | +4.58%/yr (-4.42%) | **+7.30%/yr** (-5.27%) | **Refined Momentum** — Cut volatility by **63%** (`5.65%` vs `15.39%`), max DD by **84%**, and turnover to `10.16x`. |
 
-> **Single-Regime Standard Benchmark (`seed=42`, 126-21 lookback)**: Refined Momentum delivered **+2.44% CAGR** (`+0.453` Sharpe, `-6.34%` Max DD, `10.12x` turnover, `32.37 bps` breakeven friction) vs. **+0.04% CAGR** (`+0.034` Sharpe) for Baseline and **-3.73% CAGR** (`-26.08%` Max DD) for Buy-and-Hold. Walk-forward out-of-sample validation scored **+1.041 Sharpe** across 5 multi-regime folds. See [Week 01 Research Tearsheet](docs/strategies/week01_momentum_findings.md).
+> **Week 01 Single-Regime Benchmark (`seed=42`, 126-21 lookback)**: Refined Momentum delivered **+2.44% CAGR** (`+0.453` Sharpe, `-6.34%` Max DD, `10.12x` turnover, `32.37 bps` breakeven friction) vs. **+0.04% CAGR** (`+0.034` Sharpe) for Baseline and **-3.73% CAGR** (`-26.08%` Max DD) for Buy-and-Hold. Walk-forward OOS validation scored **+1.041 Sharpe** across 5 multi-regime folds. See [Week 01 Research Tearsheet](docs/strategies/week01_momentum_findings.md).
+
+---
+
+## Week 02 Highlight: Cointegrated Pairs Trading (Orthogonal Stat-Arb Alpha)
+
+![Week 02 Cointegrated Pairs Equity Curve](assets/week02_pairs_equity.svg)
+
+Evaluated on a 3-year cointegrated panel (20 assets: 6 true cointegrated pairs with OU half-lives of 4–10 days + 8 un-cointegrated decoys, 7 bps friction):
+- **Week 02 Refined Pairs** delivered **+5.22% CAGR** (**+1.630 Sharpe**, **-2.24% Max DD**, **35.03 bps** breakeven cost) vs. **+2.64% CAGR** (`+0.641` Sharpe, `-4.97%` Max DD) for Baseline and **+2.52% CAGR** (`+0.257` Sharpe, `-18.80%` Max DD) for Buy-and-Hold.
+- **6-Seed Monte Carlo Mean**: **+7.96% CAGR** (**+2.424 Sharpe**, **-2.03% Max DD**), holding **+7.72% CAGR** (`+2.383` Sharpe) even under planted structural spread breaks (`break_pair_day=450`).
+- **True Portfolio Diversification**: Achieved **`+0.008` return correlation** with Week 01 Refined Momentum (and `+1.42%` CAGR / `+0.565` Sharpe on the Standard GBM benchmark). See [Week 02 Research Tearsheet](docs/strategies/week02_pairs_findings.md).
 
 ---
 
@@ -84,6 +96,7 @@ pytest -v
 
 # Regenerate benchmarks, walk-forward validation, & visual SVG charts
 python scripts/run_week01_benchmark.py
+python scripts/run_week02_benchmark.py
 python scripts/run_regime_report.py
 ```
 
