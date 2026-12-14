@@ -45,7 +45,7 @@ def compute_risk_metrics(
         cagr = float(total_return ** (periods_per_year / n_periods) - 1.0)
 
     daily_std = float(clean.std(ddof=1)) if n_periods > 1 else 0.0
-    ann_vol = daily_std * np.sqrt(periods_per_year)
+    ann_vol = float(daily_std * np.sqrt(periods_per_year))
 
     excess_daily = clean - (risk_free_rate / periods_per_year)
     sharpe = (
