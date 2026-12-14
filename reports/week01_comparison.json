@@ -26,5 +26,19 @@
     "annual_turnover": 32.6,
     "beta_vs_bench": -0.011,
     "corr_vs_bench": -0.026
+  },
+  "week01_momentum_refined": {
+    "strategy": "week01_momentum_refined",
+    "cagr": 0.0244,
+    "annual_volatility": 0.0567,
+    "sharpe": 0.453,
+    "sortino": 0.419,
+    "calmar": 0.384,
+    "max_drawdown": -0.0634,
+    "var_95": -0.0058,
+    "cvar_95": -0.0078,
+    "annual_turnover": 10.12,
+    "beta_vs_bench": -0.044,
+    "corr_vs_bench": -0.1
   }
 }

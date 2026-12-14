@@ -29,7 +29,8 @@ flowchart LR
 | Week | Strategy | Type | Status | Multi-Regime CAGR | Sharpe | Max DD | Notes |
 | :---: | :--- | :--- | :---: | ---: | ---: | ---: | :--- |
 | **Ref** | **S&P-Style Buy & Hold** | Passive Benchmark | Reference | -4.35% | -0.212 | -32.66% | Fully invested equal-weight market holding |
-| **01** | **Cross-Sectional Momentum** | Long/Short Equity | **Active** | **+4.59%** | **+0.796** | **-6.80%** | Strong bear/dispersion alpha; refining high turnover |
+| **01** | **Cross-Sectional Momentum (Baseline)** | Long/Short Equity | Baseline | +4.58% | +0.882 | -4.42% | 126-21 daily rebalance (`33.3x` turnover) |
+| **01** | **Cross-Sectional Momentum (Refined)** | Long/Short Equity | **Completed** | **+7.30%** | **+1.274** | **-5.27%** | Biweekly + rank buffer + inv-vol + 6% vol target + `-6%` DD brake (`10.2x` turn) |
 | **02** | Cointegrated Pairs Trading | Stat-Arb | Queued | — | — | — | Engle-Granger spread z-score mean reversion |
 | **03** | Vol-Targeted Trend Following | Time-Series Mom. | Queued | — | — | — | Volatility-scaled directional trend signals |
 | **04** | Hierarchical Risk Parity (HRP) | Portfolio Opt. (OR) | Queued | — | — | — | Clustering-based risk allocation + regime filter |
@@ -46,14 +47,14 @@ flowchart LR
 
 Evaluated on a continuous 3-year multi-regime panel (20 correlated assets, 756 trading days, strict 1-bar execution lag, **5 bps commission + 2 bps slippage**):
 
-| Year / Market Event | What Happened in That Regime | S&P Buy & Hold Return (Max DD) | Week 01 Momentum Return (Max DD) | Who Won & Why |
-| :--- | :--- | :---: | :---: | :--- |
-| **Year 1 — Bull Expansion** *(Low-Vol Rally)* | Broad upward drift with low volatility; most assets rose together | **+7.48%** (-6.77%) | -5.07% (-5.09%) | **Buy & Hold** — In a calm bull market, passive beta beats a dollar-neutral book paying daily rebalance costs. |
-| **Year 2 — Rate-Hike Bear + Flash Crash** | Negative drift, high vol, rising correlation, plus a sudden **-9% single-day flash crash** | -19.12% (-32.66%) | **+10.69%** (-3.05%) | **Momentum** — Shorting weak laggards hedged the crash and turned a severe drawdown into positive crisis alpha (`1.64` Sharpe). |
-| **Year 3 — Dispersion Recovery + V-Reversal** | Wide winner/laggard spread plus a sudden **V-shaped reversal shock** where laggards bounced | +0.67% (-11.72%) | **+8.88%** (-4.82%) | **Momentum** — High cross-sectional dispersion fueled `1.26` Sharpe even after absorbing the reversal shock. |
-| **Full 3-Year Multi-Regime Total** | Combined cycle across rally, crash, and recovery | -4.35%/yr (-32.66%) | **+4.59%/yr** (-6.80%) | **Momentum** — Cut volatility by **62%** (`5.85%` vs `15.39%`) and max drawdown by **79%**. |
+| Year / Market Event | What Happened in That Regime | S&P Buy & Hold Return (Max DD) | Week 01 Baseline Return (Max DD) | Week 01 Refined Return (Max DD) | Who Won & Why |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **Year 1 — Bull Expansion** *(Low-Vol Rally)* | Broad upward drift with low volatility; most assets rose together | **+7.48%** (-6.77%) | +0.46% (-1.95%) | +2.61% (-2.65%) | **Buy & Hold** on total return; **Refined Momentum** cut turnover drag to finish positive (`+0.629` Sharpe). |
+| **Year 2 — Rate-Hike Bear + Flash Crash** | Negative drift, high vol, rising correlation, plus a sudden **-9% single-day flash crash** | -19.12% (-32.66%) | +6.55% (-4.42%) | **+10.65%** (-5.27%) | **Refined Momentum** — Inverse-vol sizing and shorting laggards turned a -32.7% crash into `+1.564` Sharpe crisis alpha. |
+| **Year 3 — Dispersion Recovery + V-Reversal** | Wide winner/laggard spread plus a sudden **V-shaped reversal shock** where laggards bounced | +0.67% (-11.72%) | +6.86% (-3.45%) | **+8.79%** (-4.66%) | **Refined Momentum** — Cross-sectional dispersion + `-6%` drawdown brake fueled `+1.470` Sharpe through the reversal. |
+| **Full 3-Year Multi-Regime Total** | Combined cycle across rally, crash, and recovery | -4.35%/yr (-32.66%) | +4.58%/yr (-4.42%) | **+7.30%/yr** (-5.27%) | **Refined Momentum** — Cut volatility by **63%** (`5.65%` vs `15.39%`), max DD by **84%**, and turnover to `10.16x`. |
 
-> **Single-Regime Stress Benchmark (`seed=42`, 126-21 lookback)**: Momentum delivered **+0.04% CAGR** (`-8.42%` Max DD, `-0.011` market beta) vs. **-3.73% CAGR** (`-26.08%` Max DD) for Buy-and-Hold. See [Week 01 Research Findings](docs/strategies/week01_momentum_findings.md).
+> **Single-Regime Standard Benchmark (`seed=42`, 126-21 lookback)**: Refined Momentum delivered **+2.44% CAGR** (`+0.453` Sharpe, `-6.34%` Max DD, `10.12x` turnover, `32.37 bps` breakeven friction) vs. **+0.04% CAGR** (`+0.034` Sharpe) for Baseline and **-3.73% CAGR** (`-26.08%` Max DD) for Buy-and-Hold. Walk-forward out-of-sample validation scored **+1.041 Sharpe** across 5 multi-regime folds. See [Week 01 Research Tearsheet](docs/strategies/week01_momentum_findings.md).
 
 ---
 
@@ -61,7 +62,7 @@ Evaluated on a continuous 3-year multi-regime panel (20 correlated assets, 756 t
 
 Before treating any backtest as live-tradable, keep these real-world constraints in mind:
 
-1. **Turnover & Cost Drag Are Huge**: Daily rank-based rebalancing produced **32x–52x annual turnover** in the Week 01 baseline, costing roughly **2–3%/yr** in friction. Real deployments require weekly/monthly rebalancing or rank-buffer hysteresis.
+1. **Turnover & Cost Drag Are Huge**: Daily rank-based rebalancing produced **32x–52x annual turnover** in the Week 01 baseline, costing roughly **2–3%/yr** in friction. Switching to biweekly rebalancing (`rebalance_every=10`) with `rank_buffer=2` hysteresis cut turnover to **~10.1x/yr** and lifted breakeven cost tolerance from `7.54 bps` to `32.37 bps`.
 2. **Market-Neutral Strategies Lag in Ripping Bull Markets**: As Year 1 shows, holding 50% long / 50% short intentionally removes market beta—you trade away bull-market upside in exchange for crash protection.
 3. **Momentum Crash Risk**: Sharp V-shaped rebounds (like post-crisis rallies) violently squeeze short laggards while leaders stall. Volatility scaling and drawdown brakes are essential.
 4. **Shorting & Borrow Costs**: Real-world short legs incur stock-borrow fees, recall risk, and margin financing costs not captured by flat bps commissions alone.
@@ -81,7 +82,8 @@ pip install -e ".[dev]"
 ruff check .
 pytest -v
 
-# Regenerate multi-regime benchmarks & visual SVG charts
+# Regenerate benchmarks, walk-forward validation, & visual SVG charts
+python scripts/run_week01_benchmark.py
 python scripts/run_regime_report.py
 ```
 

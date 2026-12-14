@@ -4,12 +4,12 @@ Each ISO week focuses on designing, refining, stress-testing, and benchmarking o
 
 ## Active Week
 
-- **Week 01 (`in_progress`)**: Cross-Sectional Momentum (12-1 / 6-1 skip-month)
+- **Week 01 (`completed`)**: Cross-Sectional Momentum (12-1 / 6-1 skip-month)
   - [x] Baseline long-short rank momentum strategy + unit tests
-  - [ ] Volatility scaling & drawdown circuit-breaker refinement
-  - [ ] Transaction-cost & slippage sensitivity sweep
-  - [ ] Walk-forward out-of-sample validation & parameter stability check
-  - [ ] Publish Week 01 research tearsheet & update `LEADERBOARD.md`
+  - [x] Volatility scaling & drawdown circuit-breaker refinement
+  - [x] Transaction-cost & slippage sensitivity sweep
+  - [x] Walk-forward out-of-sample validation & parameter stability check
+  - [x] Publish Week 01 research tearsheet & update `LEADERBOARD.md`
 
 ## Upcoming Queue
 

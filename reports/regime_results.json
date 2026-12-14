@@ -12,17 +12,29 @@
       "cvar_95": -0.022,
       "annual_turnover": 0.33
     },
-    "week01_momentum": {
+    "week01_momentum_baseline": {
       "strategy": "week01_cross_sectional_momentum",
-      "cagr": 0.0459,
-      "annual_volatility": 0.0585,
-      "sharpe": 0.796,
-      "sortino": 0.707,
-      "calmar": 0.675,
-      "max_drawdown": -0.068,
+      "cagr": 0.0458,
+      "annual_volatility": 0.0524,
+      "sharpe": 0.882,
+      "sortino": 0.799,
+      "calmar": 1.036,
+      "max_drawdown": -0.0442,
       "var_95": -0.0054,
-      "cvar_95": -0.0081,
-      "annual_turnover": 52.07
+      "cvar_95": -0.0075,
+      "annual_turnover": 33.33
+    },
+    "week01_momentum_refined": {
+      "strategy": "week01_momentum_refined",
+      "cagr": 0.073,
+      "annual_volatility": 0.0565,
+      "sharpe": 1.274,
+      "sortino": 1.191,
+      "calmar": 1.384,
+      "max_drawdown": -0.0527,
+      "var_95": -0.0055,
+      "cvar_95": -0.0076,
+      "annual_turnover": 10.16
     }
   },
   "by_regime": [
@@ -32,11 +44,14 @@
       "short_label": "Year 1: Bull Rally",
       "period_tag": "2023 (Low-Vol Rally)",
       "bench_return": 0.0748,
-      "mom_return": -0.0507,
+      "base_return": 0.0046,
+      "refined_return": 0.0261,
       "bench_sharpe": 0.894,
-      "mom_sharpe": -1.345,
+      "base_sharpe": 0.195,
+      "refined_sharpe": 0.629,
       "bench_max_dd": -0.0677,
-      "mom_max_dd": -0.0509
+      "base_max_dd": -0.0195,
+      "refined_max_dd": -0.0265
     },
     {
       "key": "y2_bear",
@@ -44,11 +59,14 @@
       "short_label": "Year 2: Bear + Crash",
       "period_tag": "2024 (Inflation / High-Vol)",
       "bench_return": -0.1912,
-      "mom_return": 0.1069,
+      "base_return": 0.0655,
+      "refined_return": 0.1065,
       "bench_sharpe": -0.868,
-      "mom_sharpe": 1.642,
+      "base_sharpe": 0.995,
+      "refined_sharpe": 1.564,
       "bench_max_dd": -0.3266,
-      "mom_max_dd": -0.0305
+      "base_max_dd": -0.0442,
+      "refined_max_dd": -0.0527
     },
     {
       "key": "y3_recovery",
@@ -56,11 +74,14 @@
       "short_label": "Year 3: Dispersion",
       "period_tag": "2025 (Leader-Led Rebound)",
       "bench_return": 0.0067,
-      "mom_return": 0.0888,
+      "base_return": 0.0686,
+      "refined_return": 0.0879,
       "bench_sharpe": 0.116,
-      "mom_sharpe": 1.261,
+      "base_sharpe": 1.194,
+      "refined_sharpe": 1.47,
       "bench_max_dd": -0.1172,
-      "mom_max_dd": -0.0482
+      "base_max_dd": -0.0345,
+      "refined_max_dd": -0.0466
     }
   ],
   "standard_benchmark": {
@@ -76,7 +97,7 @@
       "cvar_95": -0.0175,
       "annual_turnover": 0.33
     },
-    "week01_momentum": {
+    "week01_momentum_baseline": {
       "strategy": "week01_cross_sectional_momentum",
       "cagr": 0.0004,
       "annual_volatility": 0.0528,
@@ -87,6 +108,18 @@
       "var_95": -0.0058,
       "cvar_95": -0.0077,
       "annual_turnover": 32.6
+    },
+    "week01_momentum_refined": {
+      "strategy": "week01_momentum_refined",
+      "cagr": 0.0244,
+      "annual_volatility": 0.0567,
+      "sharpe": 0.453,
+      "sortino": 0.419,
+      "calmar": 0.384,
+      "max_drawdown": -0.0634,
+      "var_95": -0.0058,
+      "cvar_95": -0.0078,
+      "annual_turnover": 10.12
     }
   }
 }
