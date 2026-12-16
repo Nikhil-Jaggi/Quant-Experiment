@@ -32,7 +32,8 @@ flowchart LR
 | **01** | **Cross-Sectional Momentum (Baseline)** | Long/Short Equity | Baseline | +4.58% | +0.882 | -4.42% | 126-21 daily rebalance (`33.3x` turnover) |
 | **01** | **Cross-Sectional Momentum (Refined)** | Long/Short Equity | **Completed** | **+7.30%** | **+1.274** | **-5.27%** | Biweekly + rank buffer + inv-vol + 6% vol target + `-6%` DD brake (`10.2x` turn) |
 | **02** | **Cointegrated Pairs (Baseline)** | Stat-Arb | Baseline | +2.64% *(Coint)* | +0.641 | -4.97% | 126d Engle-Granger (`p<0.05`, `entry_z=2.0`, `exit_z=0.5`, `14.7x` turn) |
-| **02** | **Cointegrated Pairs (Refined)** | Stat-Arb | **Completed** | **+5.22%** *(Coint)* | **+1.630** | **-2.24%** | 252d EG + `p<0.02` + half-life `[2,20]` + disjoint + `stop_z` + 6% vol target + `-5%` DD brake |
+| **02** | **Cointegrated Pairs (Refined)** | Stat-Arb | **Completed** | **+4.74%** *(Coint)* | **+1.719** | **-3.39%** | 252d EG + `p<0.02` + `42d` Z + half-life `[2,20]` + frozen per-pair sizing (`10.1x` turn) |
+| **01+02** | **Orthogonal Blend (50/50 W01+W02)** | Composite | **Active** | **+3.42%** *(Stress)* | **+1.136** | **-3.61%** | `CompositeStrategy` netted trend + stat-arb sleeve blend |
 | **03** | Vol-Targeted Trend Following | Time-Series Mom. | Queued | — | — | — | Volatility-scaled directional trend signals |
 | **04** | Hierarchical Risk Parity (HRP) | Portfolio Opt. (OR) | Queued | — | — | — | Clustering-based risk allocation + regime filter |
 | **05** | Kalman Filter Mean Reversion | Adaptive Stat-Arb | Queued | — | — | — | Dynamic online hedge-ratio estimation |
@@ -64,9 +65,9 @@ Evaluated on a continuous 3-year multi-regime panel (20 correlated assets, 756 t
 ![Week 02 Cointegrated Pairs Equity Curve](assets/week02_pairs_equity.svg)
 
 Evaluated on a 3-year cointegrated panel (20 assets: 6 true cointegrated pairs with OU half-lives of 4–10 days + 8 un-cointegrated decoys, 7 bps friction):
-- **Week 02 Refined Pairs** delivered **+5.22% CAGR** (**+1.630 Sharpe**, **-2.24% Max DD**, **35.03 bps** breakeven cost) vs. **+2.64% CAGR** (`+0.641` Sharpe, `-4.97%` Max DD) for Baseline and **+2.52% CAGR** (`+0.257` Sharpe, `-18.80%` Max DD) for Buy-and-Hold.
-- **6-Seed Monte Carlo Mean**: **+7.96% CAGR** (**+2.424 Sharpe**, **-2.03% Max DD**), holding **+7.72% CAGR** (`+2.383` Sharpe) even under planted structural spread breaks (`break_pair_day=450`).
-- **True Portfolio Diversification**: Achieved **`+0.008` return correlation** with Week 01 Refined Momentum (and `+1.42%` CAGR / `+0.565` Sharpe on the Standard GBM benchmark). See [Week 02 Research Tearsheet](docs/strategies/week02_pairs_findings.md).
+- **Week 02 Refined Pairs** delivered **+4.74% CAGR** (**+1.719 Sharpe**, **-3.39% Max DD**, **10.10x** turnover, **53.23 bps** breakeven cost) vs. **+2.64% CAGR** (`+0.641` Sharpe, `-4.97%` Max DD, `14.67x` turn) for Baseline and **+2.52% CAGR** (`+0.257` Sharpe, `-18.80%` Max DD) for Buy-and-Hold.
+- **6-Seed Monte Carlo & Walk-Forward OOS**: Achieved **+8.44% CAGR** (**+2.774 Sharpe**, **-1.98% Max DD**, `14.27x` turn) across 6 cointegrated seeds, **+8.05% CAGR** (`+2.663` Sharpe) under planted structural spread breaks (`break_pair_day=450`), and **+8.25% OOS CAGR** (**+2.140 OOS Sharpe**, 4/4 folds positive) in walk-forward validation.
+- **True Portfolio Diversification (`CompositeStrategy`)**: Combining Week 01 Refined Momentum and Week 02 Refined Pairs 50/50 stayed profitable across every regime (**+0.73%** Coint / **+1.23%** Std GBM / **+3.42%** Multi-Regime Stress, all with `<= 4.0%` Max DD). See [Week 02 Research Tearsheet](docs/strategies/week02_pairs_findings.md).
 
 ---
 

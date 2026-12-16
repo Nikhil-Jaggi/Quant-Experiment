@@ -72,6 +72,8 @@ def test_pairs_strategy_validates_parameters() -> None:
         CointegratedPairsTrading(min_half_life=10.0, max_half_life=5.0)
     with pytest.raises(ValueError, match="max_drawdown_limit"):
         CointegratedPairsTrading(max_drawdown_limit=0.1)
+    with pytest.raises(ValueError, match="max_pair_leverage"):
+        CointegratedPairsTrading(max_pair_leverage=0.0)
 
 
 def test_cointegrated_pairs_strategy_is_strictly_causal() -> None:
@@ -213,3 +215,81 @@ def test_backtest_engine_runs_week02_pairs_trading_with_costs() -> None:
     assert with_cost.equity_curve.iloc[-1] < zero_cost.equity_curve.iloc[-1]
     assert with_cost.metrics.sharpe > 0.0
     assert with_cost.summary()["strategy"] == "week02_cointegrated_pairs"
+
+
+def test_independent_pair_sizing_is_causal_and_eliminates_resize_churn() -> None:
+    market = generate_cointegrated_market(
+        CointegratedMarketConfig(n_assets=16, n_days=400, n_coint_pairs=5, seed=42)
+    )
+    strat = CointegratedPairsTrading(
+        formation_window=126,
+        formation_interval=21,
+        zscore_window=42,
+        p_value_threshold=0.02,
+        adf_lags=0,
+        entry_z=1.75,
+        exit_z=0.25,
+        stop_z=3.75,
+        max_pairs=5,
+        max_half_life=20.0,
+        allow_overlapping_assets=False,
+        max_holding_days=35,
+        independent_pair_sizing=True,
+        max_pair_leverage=0.45,
+        target_vol=0.06,
+        max_leverage=2.5,
+        max_drawdown_limit=None,
+    )
+    t_cut = 300
+    full_w = strat.generate_weights(market.prices)
+    trunc_w = strat.generate_weights(market.prices.iloc[:t_cut])
+    assert np.allclose(full_w.iloc[:t_cut].to_numpy(), trunc_w.to_numpy(), atol=1e-12)
+
+    # Whenever an asset remains in an open trade across consecutive bars, its weight
+    # must stay frozen (no cross-pair resize churn when other pairs open or close).
+    prev_w = full_w.shift(1).fillna(0.0)
+    both_open = (full_w.abs() > 1e-12) & (prev_w.abs() > 1e-12)
+    same_sign = (full_w * prev_w) > 0.0
+    stay_open = both_open & same_sign
+    assert stay_open.any().any()
+    diffs = (full_w - prev_w).abs().where(stay_open, 0.0)
+    assert np.allclose(diffs.to_numpy(), 0.0, atol=1e-12)
+
+
+def test_stop_cooldown_persists_across_formation_refresh() -> None:
+    rng = np.random.default_rng(11)
+    n_days = 220
+    dates = pd.bdate_range("2024-01-01", periods=n_days)
+    common = np.cumsum(rng.normal(0.0, 0.015, size=n_days))
+    spread = np.zeros(n_days)
+    phi = np.exp(-np.log(2.0) / 5.0)
+    for t in range(1, 180):
+        spread[t] = phi * spread[t - 1] + rng.normal(0.0, 0.008)
+    # Enter short at t=180 (z > entry_z), trigger stop_z at t=181, then hover around z ~ 1.7
+    # across formation_interval=5 ticks without reverting below exit_z.
+    spread[180] = 0.022
+    spread[181] = 0.065
+    for t in range(182, n_days):
+        spread[t] = 0.022
+
+    p_y = 100.0 * np.exp(common + spread)
+    p_x = 100.0 * np.exp(common)
+    prices = pd.DataFrame({"ASSET_Y": p_y, "ASSET_X": p_x}, index=dates)
+
+    strat = CointegratedPairsTrading(
+        formation_window=180,
+        formation_interval=5,
+        zscore_window=20,
+        p_value_threshold=0.05,
+        adf_lags=0,
+        entry_z=1.25,
+        exit_z=0.4,
+        stop_z=2.5,
+        max_pairs=1,
+        independent_pair_sizing=True,
+    )
+    weights = strat.generate_weights(prices)
+    # Pair enters on t=180, stops out on t=181, and stays flat across the t=184 and t=189
+    # formation refreshes while z remains elevated above exit_z (until rolling window resets).
+    assert weights.iloc[180].abs().sum() > 0.0
+    assert (weights.iloc[181:195].abs().sum(axis=1) == 0.0).all()

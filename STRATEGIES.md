@@ -7,8 +7,8 @@ Each ISO week focuses on designing, refining, stress-testing, and benchmarking o
 - **Week 02 (`completed`)**: Statistical Arbitrage — Cointegrated Pairs Trading (Engle-Granger + z-score entry/exit)
   - [x] Pure NumPy/SciPy two-step Engle-Granger cointegration & MacKinnon finite-sample p-value engine
   - [x] Cointegrated multi-asset market generator (`generate_cointegrated_market`) with OU spreads & decoys
-  - [x] Refined pairs trading (252d formation, half-life filter, disjoint pairs, `stop_z` cooldown, inv-vol, vol-target & DD brake)
-  - [x] Cost sensitivity sweep, walk-forward OOS validation, parameter stability grid, & 6-seed Monte Carlo
+  - [x] Refined pairs trading (252d formation, 42d Z-score, half-life filter, disjoint pairs, persistent `stop_z` cooldown, independent frozen per-pair sizing, & DD brake)
+  - [x] Cost sensitivity sweep, walk-forward OOS validation, parameter stability grid, 6-seed Monte Carlo, & `CompositeStrategy` W01+W02 orthogonal blend
   - [x] Publish Week 02 research tearsheet & update `LEADERBOARD.md`
 
 ## Completed Archive

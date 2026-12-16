@@ -2,6 +2,7 @@
 
 from quantforge.strategies.base import Strategy
 from quantforge.strategies.benchmark import BuyAndHoldBenchmark
+from quantforge.strategies.composite import CompositeStrategy
 from quantforge.strategies.week01_momentum import CrossSectionalMomentum
 from quantforge.strategies.week02_pairs import (
     CointegratedPairsTrading,
@@ -13,6 +14,7 @@ from quantforge.strategies.week02_pairs import (
 __all__ = [
     "BuyAndHoldBenchmark",
     "CointegratedPairsTrading",
+    "CompositeStrategy",
     "CrossSectionalMomentum",
     "EngleGrangerResult",
     "Strategy",

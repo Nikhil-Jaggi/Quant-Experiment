@@ -20,6 +20,7 @@ from quantforge.data.cointegrated import CointegratedMarketConfig, generate_coin
 from quantforge.data.regimes import build_multi_regime_prices
 from quantforge.data.synthetic import MarketConfig, generate_correlated_market
 from quantforge.strategies.benchmark import BuyAndHoldBenchmark
+from quantforge.strategies.composite import CompositeStrategy
 from quantforge.strategies.week01_momentum import CrossSectionalMomentum
 from quantforge.strategies.week02_pairs import CointegratedPairsTrading
 
@@ -53,7 +54,7 @@ def make_refined_pairs() -> CointegratedPairsTrading:
     return CointegratedPairsTrading(
         formation_window=252,
         formation_interval=21,
-        zscore_window=21,
+        zscore_window=42,
         p_value_threshold=0.02,
         adf_lags=0,
         entry_z=1.75,
@@ -64,7 +65,8 @@ def make_refined_pairs() -> CointegratedPairsTrading:
         max_half_life=20.0,
         allow_overlapping_assets=False,
         max_holding_days=35,
-        inverse_vol_sizing=True,
+        independent_pair_sizing=True,
+        max_pair_leverage=0.45,
         target_vol=0.06,
         max_leverage=1.5,
         max_drawdown_limit=-0.05,
@@ -88,12 +90,21 @@ def make_week01_refined() -> CrossSectionalMomentum:
     )
 
 
+def make_orthogonal_blend() -> CompositeStrategy:
+    return CompositeStrategy(
+        strategies=[make_week01_refined(), make_refined_pairs()],
+        sleeve_weights=[0.5, 0.5],
+        name="w01_w02_orthogonal_blend",
+    )
+
+
 def _summarize_panel(prices: pd.DataFrame, active_start: int = 253) -> dict[str, dict]:
     engine = BacktestEngine(BacktestConfig(cost_bps=5.0, slippage_bps=2.0))
     bench: BacktestResult = engine.run(prices, BuyAndHoldBenchmark())
     w01: BacktestResult = engine.run(prices, make_week01_refined())
     base: BacktestResult = engine.run(prices, make_baseline_pairs())
     ref: BacktestResult = engine.run(prices, make_refined_pairs())
+    blend: BacktestResult = engine.run(prices, make_orthogonal_blend())
 
     sl = slice(active_start, None)
     b_ret = bench.net_returns.iloc[sl].to_numpy()
@@ -102,6 +113,7 @@ def _summarize_panel(prices: pd.DataFrame, active_start: int = 253) -> dict[str,
     ref_beta, ref_corr = compute_beta_and_corr(ref.net_returns.iloc[sl].to_numpy(), b_ret)
     _, corr_vs_w01 = compute_beta_and_corr(ref.net_returns.iloc[sl].to_numpy(), w01_ret)
     w01_beta, w01_corr = compute_beta_and_corr(w01_ret, b_ret)
+    blend_beta, blend_corr = compute_beta_and_corr(blend.net_returns.iloc[sl].to_numpy(), b_ret)
 
     return {
         "benchmark": {**bench.summary(), "beta_vs_bench": 1.0, "corr_vs_bench": 1.0},
@@ -120,6 +132,11 @@ def _summarize_panel(prices: pd.DataFrame, active_start: int = 253) -> dict[str,
             "beta_vs_bench": round(ref_beta, 3),
             "corr_vs_bench": round(ref_corr, 3),
             "corr_vs_week01": round(corr_vs_w01, 3),
+        },
+        "w01_w02_orthogonal_blend": {
+            **blend.summary(),
+            "beta_vs_bench": round(blend_beta, 3),
+            "corr_vs_bench": round(blend_corr, 3),
         },
     }
 
@@ -275,7 +292,7 @@ def run_week02_study() -> tuple[dict, dict]:
         return CointegratedPairsTrading(
             formation_window=252,
             formation_interval=21,
-            zscore_window=21,
+            zscore_window=42,
             adf_lags=0,
             exit_z=0.25,
             stop_z=3.75,
@@ -284,7 +301,8 @@ def run_week02_study() -> tuple[dict, dict]:
             max_half_life=20.0,
             allow_overlapping_assets=False,
             max_holding_days=35,
-            inverse_vol_sizing=True,
+            independent_pair_sizing=True,
+            max_pair_leverage=0.45,
             target_vol=0.06,
             max_leverage=1.5,
             max_drawdown_limit=-0.05,

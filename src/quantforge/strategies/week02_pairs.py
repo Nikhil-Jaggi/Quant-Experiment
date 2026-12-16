@@ -59,6 +59,7 @@ class _TrackedPair:
     days_held: int = 0
     cooldown: bool = False
     active_selection: bool = True
+    entry_alloc: float = 0.0
 
     @property
     def canonical_key(self) -> tuple[int, int]:
@@ -330,6 +331,9 @@ class CointegratedPairsTrading(Strategy):
       (`stop_z`), and time-stop (`max_holding_days`).
     - Inverse-spread-volatility pair allocation, causal portfolio volatility
       targeting (`target_vol`), and a causal drawdown circuit-breaker.
+    - Independent per-pair volatility budgeting (`independent_pair_sizing`) that
+      freezes each trade's spread-risk notional at entry to eliminate
+      cross-pair resize churn.
     """
 
     name = "week02_cointegrated_pairs"
@@ -353,6 +357,8 @@ class CointegratedPairsTrading(Strategy):
         max_holding_days: int | None = None,
         hedge_weighted: bool = True,
         inverse_vol_sizing: bool = False,
+        independent_pair_sizing: bool = False,
+        max_pair_leverage: float = 0.45,
         target_vol: float | None = None,
         vol_scale_lookback: int = 21,
         max_leverage: float = 1.5,
@@ -396,6 +402,8 @@ class CointegratedPairsTrading(Strategy):
             raise ValueError("vol_scale_lookback must be at least 2")
         if max_leverage <= 0.0:
             raise ValueError("max_leverage must be strictly positive")
+        if max_pair_leverage <= 0.0:
+            raise ValueError("max_pair_leverage must be strictly positive")
         if max_drawdown_limit is not None and not (-1.0 < max_drawdown_limit < 0.0):
             raise ValueError("max_drawdown_limit must be in (-1.0, 0.0)")
         if not (0.0 <= drawdown_scale <= 1.0):
@@ -428,6 +436,8 @@ class CointegratedPairsTrading(Strategy):
         self.max_holding_days = max_holding_days
         self.hedge_weighted = hedge_weighted
         self.inverse_vol_sizing = inverse_vol_sizing
+        self.independent_pair_sizing = independent_pair_sizing
+        self.max_pair_leverage = max_pair_leverage
         self.target_vol = target_vol
         self.vol_scale_lookback = vol_scale_lookback
         self.max_leverage = max_leverage
@@ -502,7 +512,7 @@ class CointegratedPairsTrading(Strategy):
                         half_life=fresh.half_life,
                         pos=0,
                         days_held=0,
-                        cooldown=False,
+                        cooldown=slot.cooldown,
                         active_selection=True,
                     )
                 )
@@ -538,6 +548,28 @@ class CointegratedPairsTrading(Strategy):
             used_assets.add(ix)
 
         return kept
+
+    def _compute_entry_allocation(
+        self,
+        slot: _TrackedPair,
+        ret_arr: np.ndarray,
+        idx: int,
+    ) -> float:
+        """Compute fixed per-trade notional budget at pair entry for independent sizing."""
+        if self.target_vol is None or idx < self.vol_scale_lookback:
+            return min(self.max_pair_leverage, 1.0 / float(self.max_pairs))
+
+        pair_vol_target = self.target_vol / float(np.sqrt(self.max_pairs))
+        uy, ux = self._pair_unit_weights(slot.beta)
+        vol_win = max(self.vol_scale_lookback, self.zscore_window)
+        v_start = max(0, idx - vol_win + 1)
+        pair_hist = (
+            ret_arr[v_start : idx + 1, slot.idx_y] * uy
+            + ret_arr[v_start : idx + 1, slot.idx_x] * ux
+        )
+        p_std = float(np.std(pair_hist, ddof=1)) if len(pair_hist) > 1 else 0.0
+        p_ann_vol = p_std * float(np.sqrt(TRADING_DAYS_PER_YEAR))
+        return min(self.max_pair_leverage, pair_vol_target / max(p_ann_vol, 1e-3))
 
     def generate_weights(self, prices: pd.DataFrame) -> pd.DataFrame:
         n_bars, n_assets = prices.shape
@@ -612,6 +644,8 @@ class CointegratedPairsTrading(Strategy):
                         elif under_stop and z >= self.entry_z:
                             slot.pos = -1
                             slot.days_held = 1
+                        if slot.pos != 0 and self.independent_pair_sizing:
+                            slot.entry_alloc = self._compute_entry_allocation(slot, ret_arr, idx)
                 else:
                     slot.days_held += 1
                     mean_reverted = (slot.pos == 1 and z >= -self.exit_z) or (
@@ -628,13 +662,16 @@ class CointegratedPairsTrading(Strategy):
                     if mean_reverted:
                         slot.pos = 0
                         slot.days_held = 0
+                        slot.entry_alloc = 0.0
                     elif stopped:
                         slot.pos = 0
                         slot.days_held = 0
+                        slot.entry_alloc = 0.0
                         slot.cooldown = True
                     elif timed_out:
                         slot.pos = 0
                         slot.days_held = 0
+                        slot.entry_alloc = 0.0
 
                 if slot.pos != 0 or slot.active_selection:
                     survivors.append(slot)
@@ -646,6 +683,20 @@ class CointegratedPairsTrading(Strategy):
                 target_w = np.zeros(n_assets, dtype=float)
                 prev_signature = ()
                 weights_arr[idx] = 0.0
+                continue
+
+            if self.independent_pair_sizing:
+                base_w = np.zeros(n_assets, dtype=float)
+                for s in active_slots:
+                    uy, ux = self._pair_unit_weights(s.beta)
+                    alloc = s.entry_alloc * s.pos
+                    base_w[s.idx_y] += alloc * uy
+                    base_w[s.idx_x] += alloc * ux
+                gross = float(np.abs(base_w).sum())
+                if gross > self.max_leverage:
+                    base_w *= self.max_leverage / gross
+                scale = self.drawdown_scale if breaker_active else 1.0
+                weights_arr[idx] = base_w * scale
                 continue
 
             cur_signature = tuple(
