@@ -5,7 +5,11 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from quantforge.risk.metrics import TRADING_DAYS_PER_YEAR
+from quantforge.risk.controls import (
+    CausalDrawdownBreaker,
+    compute_vol_target_scalar,
+    validate_drawdown_params,
+)
 from quantforge.strategies.base import Strategy
 
 
@@ -61,20 +65,12 @@ class CrossSectionalMomentum(Strategy):
             raise ValueError("vol_scale_lookback must be at least 2")
         if max_leverage <= 0.0:
             raise ValueError("max_leverage must be strictly positive")
-        if max_drawdown_limit is not None and not (-1.0 < max_drawdown_limit < 0.0):
-            raise ValueError("max_drawdown_limit must be in (-1.0, 0.0)")
-        if not (0.0 <= drawdown_scale <= 1.0):
-            raise ValueError("drawdown_scale must be in [0.0, 1.0]")
-        if drawdown_recovery is not None:
-            if max_drawdown_limit is None:
-                if not (-1.0 < drawdown_recovery <= 0.0):
-                    raise ValueError("drawdown_recovery must be in (-1.0, 0.0]")
-            elif not (max_drawdown_limit < drawdown_recovery <= 0.0):
-                raise ValueError(
-                    "drawdown_recovery must be strictly greater than max_drawdown_limit and <= 0.0"
-                )
-        if estimated_cost_bps < 0.0:
-            raise ValueError("estimated_cost_bps must be non-negative")
+        resolved_recovery = validate_drawdown_params(
+            max_drawdown_limit=max_drawdown_limit,
+            drawdown_scale=drawdown_scale,
+            drawdown_recovery=drawdown_recovery,
+            estimated_cost_bps=estimated_cost_bps,
+        )
 
         self.lookback_days = lookback_days
         self.skip_days = skip_days
@@ -87,11 +83,7 @@ class CrossSectionalMomentum(Strategy):
         self.max_leverage = max_leverage
         self.max_drawdown_limit = max_drawdown_limit
         self.drawdown_scale = drawdown_scale
-        self.drawdown_recovery = (
-            drawdown_recovery
-            if drawdown_recovery is not None
-            else (0.5 * max_drawdown_limit if max_drawdown_limit is not None else None)
-        )
+        self.drawdown_recovery = resolved_recovery
         self.estimated_cost_bps = estimated_cost_bps
         if name is not None:
             self.name = name
@@ -192,30 +184,16 @@ class CrossSectionalMomentum(Strategy):
         prev_shorts: set[int] = set()
         first_active_idx: int | None = None
 
-        sim_equity = 1.0
-        peak_equity = 1.0
-        breaker_active = False
-        cost_rate = self.estimated_cost_bps / 10_000.0
+        breaker = CausalDrawdownBreaker(
+            max_drawdown_limit=self.max_drawdown_limit,
+            drawdown_scale=self.drawdown_scale,
+            drawdown_recovery=self.drawdown_recovery,
+            estimated_cost_bps=self.estimated_cost_bps,
+        )
 
         for idx in range(n_bars):
             # Update causal simulated equity and drawdown circuit-breaker from prior executed bar
-            if idx >= 1 and self.max_drawdown_limit is not None:
-                prev_exec = weights_arr[idx - 1]
-                prev_prev_exec = weights_arr[idx - 2] if idx >= 2 else np.zeros(n_assets)
-                turnover_idx = float(np.abs(prev_exec - prev_prev_exec).sum())
-                net_ret_idx = float(np.dot(prev_exec, ret_arr[idx])) - turnover_idx * cost_rate
-                sim_equity *= 1.0 + net_ret_idx
-                peak_equity = max(peak_equity, sim_equity)
-                current_dd = sim_equity / peak_equity - 1.0
-
-                if not breaker_active and current_dd <= self.max_drawdown_limit:
-                    breaker_active = True
-                elif (
-                    breaker_active
-                    and self.drawdown_recovery is not None
-                    and current_dd >= self.drawdown_recovery
-                ):
-                    breaker_active = False
+            scale = breaker.update_step(weights_arr, ret_arr, idx)
 
             row = signal.iloc[idx].to_numpy(dtype=float)
             vol_row = rolling_vols[idx] if rolling_vols is not None else None
@@ -239,12 +217,8 @@ class CrossSectionalMomentum(Strategy):
                 if self.target_vol is not None:
                     win_start = idx - self.vol_scale_lookback + 1
                     port_hist = ret_arr[win_start : idx + 1] @ base_w
-                    port_std = float(np.std(port_hist, ddof=1))
-                    ann_port_vol = port_std * np.sqrt(TRADING_DAYS_PER_YEAR)
-                    vol_scalar = (
-                        min(self.max_leverage, self.target_vol / ann_port_vol)
-                        if ann_port_vol > 1e-8
-                        else 1.0
+                    vol_scalar = compute_vol_target_scalar(
+                        port_hist, self.target_vol, self.max_leverage
                     )
                     target_w = base_w * vol_scalar
                 else:
@@ -252,7 +226,6 @@ class CrossSectionalMomentum(Strategy):
 
                 prev_longs, prev_shorts = longs, shorts
 
-            scale = self.drawdown_scale if breaker_active else 1.0
             weights_arr[idx] = target_w * scale
 
         return pd.DataFrame(weights_arr, index=prices.index, columns=prices.columns)

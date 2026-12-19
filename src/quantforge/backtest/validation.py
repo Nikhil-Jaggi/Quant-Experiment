@@ -10,8 +10,12 @@ import numpy as np
 import pandas as pd
 
 from quantforge.backtest.engine import BacktestConfig, BacktestEngine
-from quantforge.risk.metrics import RiskMetrics, compute_risk_metrics
+from quantforge.risk.metrics import TRADING_DAYS_PER_YEAR, RiskMetrics, compute_risk_metrics
 from quantforge.strategies.base import Strategy
+
+
+def _format_index_label(value: Any) -> str:
+    return str(value.date()) if hasattr(value, "date") else str(value)
 
 
 @dataclass(frozen=True)
@@ -90,27 +94,28 @@ def run_cost_sensitivity_sweep(
     risk_free_rate: float = 0.0,
 ) -> list[CostSweepRow]:
     """Evaluate strategies across a grid of (commission_bps, slippage_bps) assumptions."""
+    zero_engine = BacktestEngine(
+        BacktestConfig(cost_bps=0.0, slippage_bps=0.0, risk_free_rate=risk_free_rate)
+    )
     rows: list[CostSweepRow] = []
     for label, strategy in strategies.items():
+        base_res = zero_engine.run(prices, strategy)
         for cost_bps, slip_bps in cost_slippage_pairs_bps:
-            engine = BacktestEngine(
-                BacktestConfig(
-                    cost_bps=cost_bps,
-                    slippage_bps=slip_bps,
-                    risk_free_rate=risk_free_rate,
-                )
-            )
-            res = engine.run(prices, strategy)
+            if cost_bps < 0.0 or slip_bps < 0.0:
+                raise ValueError("cost_bps and slippage_bps must be non-negative")
+            total_rate = (cost_bps + slip_bps) / 10_000.0
+            net_returns = base_res.gross_returns - base_res.daily_turnover * total_rate
+            metrics = compute_risk_metrics(net_returns, risk_free_rate=risk_free_rate)
             rows.append(
                 CostSweepRow(
                     strategy=label,
                     cost_bps=float(cost_bps),
                     slippage_bps=float(slip_bps),
                     total_bps=float(cost_bps + slip_bps),
-                    cagr=res.metrics.cagr,
-                    sharpe=res.metrics.sharpe,
-                    max_drawdown=res.metrics.max_drawdown,
-                    annual_turnover=res.annual_turnover,
+                    cagr=metrics.cagr,
+                    sharpe=metrics.sharpe,
+                    max_drawdown=metrics.max_drawdown,
+                    annual_turnover=base_res.annual_turnover,
                 )
             )
     return rows
@@ -189,7 +194,7 @@ def walk_forward_validate(
         oos_ret = oos_res.net_returns.iloc[prefix_len:]
         oos_turn = oos_res.daily_turnover.iloc[prefix_len:]
         oos_metrics = compute_risk_metrics(oos_ret, risk_free_rate=engine.config.risk_free_rate)
-        oos_ann_turn = float(oos_turn.mean() * 252.0)
+        oos_ann_turn = float(oos_turn.mean() * TRADING_DAYS_PER_YEAR)
 
         key = str(sorted(best_params.items()))
         selection_counts[key] = selection_counts.get(key, 0) + 1
@@ -197,10 +202,10 @@ def walk_forward_validate(
         folds.append(
             WalkForwardFold(
                 fold=fold_idx,
-                train_start=str(train_prices.index[0].date()),
-                train_end=str(train_prices.index[-1].date()),
-                test_start=str(oos_ret.index[0].date()),
-                test_end=str(oos_ret.index[-1].date()),
+                train_start=_format_index_label(train_prices.index[0]),
+                train_end=_format_index_label(train_prices.index[-1]),
+                test_start=_format_index_label(oos_ret.index[0]),
+                test_end=_format_index_label(oos_ret.index[-1]),
                 selected_params=best_params,
                 train_sharpe=float(best_train_sharpe),
                 oos_cagr=oos_metrics.cagr,
@@ -215,7 +220,7 @@ def walk_forward_validate(
         fold_idx += 1
 
     full_oos_returns = pd.concat(oos_ret_parts)
-    full_oos_turnover = float(pd.concat(oos_turn_parts).mean() * 252.0)
+    full_oos_turnover = float(pd.concat(oos_turn_parts).mean() * TRADING_DAYS_PER_YEAR)
     full_oos_metrics = compute_risk_metrics(
         full_oos_returns, risk_free_rate=engine.config.risk_free_rate
     )
@@ -236,13 +241,18 @@ def parameter_stability_grid(
     config: BacktestConfig | None = None,
 ) -> list[dict[str, Any]]:
     """Evaluate every parameter configuration on a panel to measure robustness."""
+    if not param_grid:
+        raise ValueError("param_grid must be non-empty")
+    if warmup_bars < 0 or warmup_bars >= len(prices):
+        raise ValueError("warmup_bars must be in [0, len(prices))")
+
     engine = BacktestEngine(config or BacktestConfig())
     rows: list[dict[str, Any]] = []
     for params in param_grid:
         res = engine.run(prices, strategy_factory(params))
         active = res.net_returns.iloc[warmup_bars:]
         m = compute_risk_metrics(active, risk_free_rate=engine.config.risk_free_rate)
-        turn = float(res.daily_turnover.iloc[warmup_bars:].mean() * 252.0)
+        turn = float(res.daily_turnover.iloc[warmup_bars:].mean() * TRADING_DAYS_PER_YEAR)
         rows.append(
             {
                 **params,

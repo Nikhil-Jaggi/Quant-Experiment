@@ -95,3 +95,37 @@ def test_composite_w01_w02_runs_causally_in_backtest_engine() -> None:
     res = BacktestEngine(BacktestConfig(cost_bps=5.0, slippage_bps=2.0)).run(prices, blend)
     assert res.summary()["strategy"] == "w01_w02_blend"
     assert res.annual_turnover > 0.0
+
+
+def test_composite_vol_targeting_and_drawdown_breaker_are_strictly_causal() -> None:
+    prices = generate_cointegrated_market(
+        CointegratedMarketConfig(n_assets=12, n_days=260, n_coint_pairs=4, seed=19)
+    ).prices
+    s1 = _ConstantWeightStrategy("s1", [0.4 if i % 2 == 0 else -0.4 for i in range(12)])
+    s2 = _ConstantWeightStrategy("s2", [-0.1 if i % 2 == 0 else 0.1 for i in range(12)])
+
+    comp = CompositeStrategy(
+        [s1, s2],
+        sleeve_weights=[0.5, 0.5],
+        max_leverage=1.2,
+        target_vol=0.06,
+        vol_scale_lookback=21,
+        vol_rebalance_every=5,
+        max_drawdown_limit=-0.03,
+        drawdown_scale=0.5,
+        name="risk_controlled_blend",
+    )
+
+    t_cut = 180
+    full_w = comp.generate_weights(prices)
+    trunc_w = comp.generate_weights(prices.iloc[:t_cut])
+    assert np.allclose(full_w.iloc[:t_cut].to_numpy(), trunc_w.to_numpy(), atol=1e-12)
+    assert np.allclose(full_w.iloc[:21].to_numpy(), 0.0)
+    assert (full_w.abs().sum(axis=1) <= 1.2 + 1e-12).all()
+
+    with pytest.raises(ValueError, match="target_vol"):
+        CompositeStrategy([s1], target_vol=0.0)
+    with pytest.raises(ValueError, match="vol_scale_lookback"):
+        CompositeStrategy([s1], vol_scale_lookback=1)
+    with pytest.raises(ValueError, match="vol_rebalance_every"):
+        CompositeStrategy([s1], vol_rebalance_every=0)

@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 import pytest
 
 from quantforge.backtest.engine import BacktestConfig, BacktestEngine
@@ -78,3 +79,41 @@ def test_parameter_stability_grid_and_validation_errors() -> None:
 
     with pytest.raises(ValueError, match="param_grid"):
         walk_forward_validate(market.prices, [], lambda p: CrossSectionalMomentum(**p))
+
+
+def test_backtest_engine_and_validation_edge_cases() -> None:
+    with pytest.raises(ValueError, match="cost_bps"):
+        BacktestConfig(cost_bps=-1.0)
+    with pytest.raises(ValueError, match="slippage_bps"):
+        BacktestConfig(slippage_bps=-0.5)
+
+    dates = pd.RangeIndex(120)
+    rng = np.random.default_rng(11)
+    px = pd.DataFrame(
+        100.0 * np.exp(np.cumsum(rng.normal(0.0, 0.01, size=(120, 8)), axis=0)),
+        index=dates,
+        columns=[f"A{i}" for i in range(8)],
+    )
+    wf = walk_forward_validate(
+        px,
+        param_grid=[{"lookback_days": 20, "skip_days": 2}],
+        strategy_factory=lambda p: CrossSectionalMomentum(top_k=2, **p),
+        initial_train_bars=60,
+        test_bars=30,
+        warmup_bars=25,
+    )
+    assert wf.folds[0].train_start == "0"
+    assert len(wf.folds) == 2
+
+    with pytest.raises(ValueError, match="warmup_bars"):
+        parameter_stability_grid(
+            px,
+            [{"lookback_days": 20, "skip_days": 2}],
+            lambda p: CrossSectionalMomentum(top_k=2, **p),
+            warmup_bars=120,
+        )
+
+    bad_px = px.copy()
+    bad_px.iloc[5, 0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        BacktestEngine().run(bad_px, CrossSectionalMomentum(lookback_days=20, skip_days=2, top_k=2))

@@ -7,6 +7,11 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from quantforge.risk.controls import (
+    CausalDrawdownBreaker,
+    compute_vol_target_scalar,
+    validate_drawdown_params,
+)
 from quantforge.risk.metrics import TRADING_DAYS_PER_YEAR
 from quantforge.strategies.base import Strategy
 
@@ -141,6 +146,52 @@ def _adf_t_stat(residuals: np.ndarray, max_lags: int = 1) -> tuple[float, int]:
     return float(coef[0] / np.sqrt(var_gamma)), n_rows
 
 
+def _adf_t_stat_batch(residuals: np.ndarray, max_lags: int = 1) -> tuple[np.ndarray, int]:
+    """Vectorized zero-intercept ADF t-statistics across a batch of residual series."""
+    m_pairs, n_obs = residuals.shape
+    lags = max(0, min(max_lags, (n_obs - 5) // 3))
+    du = np.diff(residuals, axis=1)
+    if du.shape[1] <= lags + 2:
+        return np.zeros(m_pairs, dtype=float), max(n_obs, 25)
+
+    n_rows = du.shape[1] - lags
+    y_dep = du[:, lags:]
+    u_lag = residuals[:, lags : lags + n_rows]
+
+    if lags == 0:
+        denom = np.sum(u_lag * u_lag, axis=1)
+        safe_denom = np.maximum(denom, 1e-18)
+        gamma = np.sum(u_lag * y_dep, axis=1) / safe_denom
+        err = y_dep - gamma[:, None] * u_lag
+        s2 = np.sum(err * err, axis=1) / max(1, n_rows - 1)
+        se = np.sqrt(np.maximum(s2 / safe_denom, 1e-18))
+        return np.where(denom > 1e-14, gamma / se, 0.0), n_rows
+
+    design = np.empty((m_pairs, n_rows, 1 + lags), dtype=float)
+    design[:, :, 0] = u_lag
+    for lag in range(1, lags + 1):
+        design[:, :, lag] = du[:, lags - lag : lags - lag + n_rows]
+
+    xtx = np.einsum("mij,mik->mjk", design, design)
+    diag_idx = np.arange(1 + lags)
+    xtx[:, diag_idx, diag_idx] += 1e-12
+    xty = np.einsum("mij,mi->mj", design, y_dep)
+    try:
+        coef = np.linalg.solve(xtx, xty[..., None])[..., 0]
+        inv_xtx = np.linalg.inv(xtx)
+    except np.linalg.LinAlgError:
+        stats = np.empty(m_pairs, dtype=float)
+        for m in range(m_pairs):
+            stats[m], _ = _adf_t_stat(residuals[m], max_lags=max_lags)
+        return stats, n_rows
+
+    err = y_dep - np.einsum("mij,mj->mi", design, coef)
+    dof = max(1, n_rows - (1 + lags))
+    s2 = np.sum(err * err, axis=1) / dof
+    var_gamma = np.maximum(s2 * inv_xtx[:, 0, 0], 1e-18)
+    return coef[:, 0] / np.sqrt(var_gamma), n_rows
+
+
 def engle_granger_test(
     y: np.ndarray,
     x: np.ndarray,
@@ -254,24 +305,8 @@ def select_cointegrated_pairs(
     residuals = residuals[non_const]
     spread_stds = spread_stds[non_const]
 
-    lags = max(0, min(adf_lags, (n_obs - 5) // 3))
-    if lags == 0 and n_obs > 3:
-        du = np.diff(residuals, axis=1)
-        u_lag = residuals[:, :-1]
-        n_eff = n_obs - 1
-        denom = np.sum(u_lag * u_lag, axis=1)
-        safe_denom = np.maximum(denom, 1e-18)
-        gamma = np.sum(u_lag * du, axis=1) / safe_denom
-        err = du - gamma[:, None] * u_lag
-        s2 = np.sum(err * err, axis=1) / max(1, n_eff - 1)
-        se = np.sqrt(np.maximum(s2 / safe_denom, 1e-18))
-        adf_stats = np.where(denom > 1e-14, gamma / se, 0.0)
-        n_effs = np.full(len(iy_arr), n_eff, dtype=int)
-    else:
-        adf_stats = np.empty(len(iy_arr), dtype=float)
-        n_effs = np.empty(len(iy_arr), dtype=int)
-        for m in range(len(iy_arr)):
-            adf_stats[m], n_effs[m] = _adf_t_stat(residuals[m], max_lags=adf_lags)
+    adf_stats, n_eff = _adf_t_stat_batch(residuals, max_lags=adf_lags)
+    n_effs = np.full(len(iy_arr), n_eff, dtype=int)
 
     best_by_pair: dict[tuple[int, int], EngleGrangerResult] = {}
     for m in range(len(iy_arr)):
@@ -404,20 +439,12 @@ class CointegratedPairsTrading(Strategy):
             raise ValueError("max_leverage must be strictly positive")
         if max_pair_leverage <= 0.0:
             raise ValueError("max_pair_leverage must be strictly positive")
-        if max_drawdown_limit is not None and not (-1.0 < max_drawdown_limit < 0.0):
-            raise ValueError("max_drawdown_limit must be in (-1.0, 0.0)")
-        if not (0.0 <= drawdown_scale <= 1.0):
-            raise ValueError("drawdown_scale must be in [0.0, 1.0]")
-        if drawdown_recovery is not None:
-            if max_drawdown_limit is None:
-                if not (-1.0 < drawdown_recovery <= 0.0):
-                    raise ValueError("drawdown_recovery must be in (-1.0, 0.0]")
-            elif not (max_drawdown_limit < drawdown_recovery <= 0.0):
-                raise ValueError(
-                    "drawdown_recovery must be strictly greater than max_drawdown_limit and <= 0.0"
-                )
-        if estimated_cost_bps < 0.0:
-            raise ValueError("estimated_cost_bps must be non-negative")
+        resolved_recovery = validate_drawdown_params(
+            max_drawdown_limit=max_drawdown_limit,
+            drawdown_scale=drawdown_scale,
+            drawdown_recovery=drawdown_recovery,
+            estimated_cost_bps=estimated_cost_bps,
+        )
 
         self.formation_window = formation_window
         self.formation_interval = formation_interval
@@ -443,11 +470,7 @@ class CointegratedPairsTrading(Strategy):
         self.max_leverage = max_leverage
         self.max_drawdown_limit = max_drawdown_limit
         self.drawdown_scale = drawdown_scale
-        self.drawdown_recovery = (
-            drawdown_recovery
-            if drawdown_recovery is not None
-            else (0.5 * max_drawdown_limit if max_drawdown_limit is not None else None)
-        )
+        self.drawdown_recovery = resolved_recovery
         self.estimated_cost_bps = estimated_cost_bps
         if name is not None:
             self.name = name
@@ -483,42 +506,49 @@ class CointegratedPairsTrading(Strategy):
             if key not in selected_by_key:
                 selected_by_key[key] = res
 
-        # Retain open trades to finish mean-reversion/stop/time-stop; drop flat unselected slots.
+        # Pass 1: Retain all open trades first so their assets are reserved before selecting flats.
         kept: list[_TrackedPair] = []
         used_keys: set[tuple[int, int]] = set()
         used_assets: set[int] = set()
         for slot in tracked:
+            if slot.pos == 0:
+                continue
             key = slot.canonical_key
-            in_new = key in selected_by_key
-            if slot.pos != 0:
-                slot.active_selection = in_new
-                kept.append(slot)
-                used_keys.add(key)
-                used_assets.add(slot.idx_y)
-                used_assets.add(slot.idx_x)
-            elif in_new and len(kept) < self.max_pairs:
-                if not self.allow_overlapping_assets and (
-                    slot.idx_y in used_assets or slot.idx_x in used_assets
-                ):
-                    continue
-                fresh = selected_by_key[key]
-                kept.append(
-                    _TrackedPair(
-                        idx_y=col_to_idx[fresh.asset_y],
-                        idx_x=col_to_idx[fresh.asset_x],
-                        alpha=fresh.alpha,
-                        beta=fresh.beta,
-                        p_value=fresh.p_value,
-                        half_life=fresh.half_life,
-                        pos=0,
-                        days_held=0,
-                        cooldown=slot.cooldown,
-                        active_selection=True,
-                    )
+            slot.active_selection = key in selected_by_key
+            kept.append(slot)
+            used_keys.add(key)
+            used_assets.add(slot.idx_y)
+            used_assets.add(slot.idx_x)
+
+        # Pass 2: Retain flat slots that remain cointegrated (preserving cooldown) without overlaps.
+        for slot in tracked:
+            if slot.pos != 0 or len(kept) >= self.max_pairs:
+                continue
+            key = slot.canonical_key
+            fresh = selected_by_key.get(key)
+            if fresh is None:
+                continue
+            iy = col_to_idx[fresh.asset_y]
+            ix = col_to_idx[fresh.asset_x]
+            if not self.allow_overlapping_assets and (iy in used_assets or ix in used_assets):
+                continue
+            kept.append(
+                _TrackedPair(
+                    idx_y=iy,
+                    idx_x=ix,
+                    alpha=fresh.alpha,
+                    beta=fresh.beta,
+                    p_value=fresh.p_value,
+                    half_life=fresh.half_life,
+                    pos=0,
+                    days_held=0,
+                    cooldown=slot.cooldown,
+                    active_selection=True,
                 )
-                used_keys.add(key)
-                used_assets.add(slot.idx_y)
-                used_assets.add(slot.idx_x)
+            )
+            used_keys.add(key)
+            used_assets.add(iy)
+            used_assets.add(ix)
 
         for res in selected:
             if len(kept) >= self.max_pairs:
@@ -575,8 +605,11 @@ class CointegratedPairsTrading(Strategy):
         n_bars, n_assets = prices.shape
         if n_assets < 2:
             raise ValueError("Universe must contain at least 2 assets for pairs trading")
-        if (prices <= 0.0).any().any():
-            raise ValueError("prices must be strictly positive for log-price cointegration")
+        raw_arr = prices.to_numpy(dtype=float)
+        if not np.isfinite(raw_arr).all() or (raw_arr <= 0.0).any():
+            raise ValueError(
+                "prices must contain finite strictly positive values for log-price cointegration"
+            )
 
         log_prices = np.log(prices)
         log_arr = log_prices.to_numpy(dtype=float)
@@ -589,29 +622,15 @@ class CointegratedPairsTrading(Strategy):
         prev_signature: tuple[tuple[int, int, int], ...] = ()
         target_w = np.zeros(n_assets, dtype=float)
 
-        sim_equity = 1.0
-        peak_equity = 1.0
-        breaker_active = False
-        cost_rate = self.estimated_cost_bps / 10_000.0
+        breaker = CausalDrawdownBreaker(
+            max_drawdown_limit=self.max_drawdown_limit,
+            drawdown_scale=self.drawdown_scale,
+            drawdown_recovery=self.drawdown_recovery,
+            estimated_cost_bps=self.estimated_cost_bps,
+        )
 
         for idx in range(n_bars):
-            if idx >= 1 and self.max_drawdown_limit is not None:
-                prev_exec = weights_arr[idx - 1]
-                prev_prev_exec = weights_arr[idx - 2] if idx >= 2 else np.zeros(n_assets)
-                turnover_idx = float(np.abs(prev_exec - prev_prev_exec).sum())
-                net_ret_idx = float(np.dot(prev_exec, ret_arr[idx])) - turnover_idx * cost_rate
-                sim_equity *= 1.0 + net_ret_idx
-                peak_equity = max(peak_equity, sim_equity)
-                current_dd = sim_equity / peak_equity - 1.0
-
-                if not breaker_active and current_dd <= self.max_drawdown_limit:
-                    breaker_active = True
-                elif (
-                    breaker_active
-                    and self.drawdown_recovery is not None
-                    and current_dd >= self.drawdown_recovery
-                ):
-                    breaker_active = False
+            scale = breaker.update_step(weights_arr, ret_arr, idx)
 
             if idx < first_active_idx:
                 continue
@@ -695,7 +714,6 @@ class CointegratedPairsTrading(Strategy):
                 gross = float(np.abs(base_w).sum())
                 if gross > self.max_leverage:
                     base_w *= self.max_leverage / gross
-                scale = self.drawdown_scale if breaker_active else 1.0
                 weights_arr[idx] = base_w * scale
                 continue
 
@@ -733,12 +751,8 @@ class CointegratedPairsTrading(Strategy):
                 if self.target_vol is not None and idx >= self.vol_scale_lookback:
                     v_start = idx - self.vol_scale_lookback + 1
                     port_hist = ret_arr[v_start : idx + 1] @ base_w
-                    port_std = float(np.std(port_hist, ddof=1))
-                    ann_port_vol = port_std * np.sqrt(TRADING_DAYS_PER_YEAR)
-                    vol_scalar = (
-                        min(self.max_leverage, self.target_vol / ann_port_vol)
-                        if ann_port_vol > 1e-8
-                        else 1.0
+                    vol_scalar = compute_vol_target_scalar(
+                        port_hist, self.target_vol, self.max_leverage
                     )
                     target_w = base_w * vol_scalar
                 else:
@@ -746,7 +760,6 @@ class CointegratedPairsTrading(Strategy):
 
                 prev_signature = cur_signature
 
-            scale = self.drawdown_scale if breaker_active else 1.0
             weights_arr[idx] = target_w * scale
 
         return pd.DataFrame(weights_arr, index=prices.index, columns=prices.columns)

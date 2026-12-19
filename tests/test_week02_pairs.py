@@ -6,6 +6,7 @@ from quantforge.backtest.engine import BacktestConfig, BacktestEngine
 from quantforge.data.cointegrated import CointegratedMarketConfig, generate_cointegrated_market
 from quantforge.strategies.week02_pairs import (
     CointegratedPairsTrading,
+    _TrackedPair,
     engle_granger_test,
     select_cointegrated_pairs,
 )
@@ -293,3 +294,76 @@ def test_stop_cooldown_persists_across_formation_refresh() -> None:
     # formation refreshes while z remains elevated above exit_z (until rolling window resets).
     assert weights.iloc[180].abs().sum() > 0.0
     assert (weights.iloc[181:195].abs().sum(axis=1) == 0.0).all()
+
+
+def test_batched_adf_matches_single_pair_engle_granger_for_multiple_lags() -> None:
+    market = generate_cointegrated_market(
+        CointegratedMarketConfig(n_assets=10, n_days=180, n_coint_pairs=3, seed=19)
+    )
+    log_px = np.log(market.prices)
+    for lags in (1, 2):
+        selected = select_cointegrated_pairs(
+            log_px,
+            p_value_threshold=0.25,
+            adf_lags=lags,
+            max_pairs=None,
+            allow_overlapping_assets=True,
+        )
+        assert selected
+        for res in selected:
+            ref = engle_granger_test(
+                log_px[res.asset_y].to_numpy(),
+                log_px[res.asset_x].to_numpy(),
+                max_lags=lags,
+                asset_y=res.asset_y,
+                asset_x=res.asset_x,
+            )
+            assert res.beta == pytest.approx(ref.beta, abs=1e-12)
+            assert res.adf_stat == pytest.approx(ref.adf_stat, abs=1e-10)
+            assert res.p_value == pytest.approx(ref.p_value, abs=1e-12)
+            assert res.half_life == pytest.approx(ref.half_life, abs=1e-12)
+
+
+def test_refresh_tracked_pairs_reserves_open_assets_before_flat_slots() -> None:
+    market = generate_cointegrated_market(
+        CointegratedMarketConfig(n_assets=6, n_days=120, n_coint_pairs=2, seed=42)
+    )
+    log_win = np.log(market.prices)
+    cols = list(log_win.columns)
+    col_to_idx = {c: i for i, c in enumerate(cols)}
+    strat = CointegratedPairsTrading(
+        formation_window=100,
+        formation_interval=20,
+        zscore_window=20,
+        p_value_threshold=0.99,
+        adf_lags=0,
+        min_hedge_ratio=0.05,
+        max_hedge_ratio=10.0,
+        max_pairs=2,
+        allow_overlapping_assets=False,
+    )
+    # Flat slot (0, 2) precedes open slot (0, 1) sharing ASSET_01 (idx 0)
+    flat_overlapping = _TrackedPair(
+        idx_y=0, idx_x=2, alpha=0.0, beta=1.0, p_value=0.01, half_life=5.0, pos=0, cooldown=True
+    )
+    open_slot = _TrackedPair(
+        idx_y=0, idx_x=1, alpha=0.0, beta=1.0, p_value=0.02, half_life=6.0, pos=1, days_held=3
+    )
+    kept = strat._refresh_tracked_pairs(log_win, col_to_idx, [flat_overlapping, open_slot])
+
+    assert any(s.pos == 1 and s.canonical_key == (0, 1) for s in kept)
+    seen_assets: list[int] = []
+    for s in kept:
+        seen_assets.extend([s.idx_y, s.idx_x])
+    assert len(seen_assets) == len(set(seen_assets))
+
+
+def test_pairs_rejects_non_finite_prices() -> None:
+    market = generate_cointegrated_market(
+        CointegratedMarketConfig(n_assets=6, n_days=60, n_coint_pairs=2, seed=7)
+    )
+    bad = market.prices.copy()
+    bad.iloc[10, 2] = np.nan
+    strat = CointegratedPairsTrading(formation_window=30, zscore_window=10, max_pairs=2)
+    with pytest.raises(ValueError, match="finite strictly positive"):
+        strat.generate_weights(bad)

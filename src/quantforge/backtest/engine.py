@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
 import pandas as pd
 
 from quantforge.risk.metrics import TRADING_DAYS_PER_YEAR, RiskMetrics, compute_risk_metrics
@@ -17,6 +18,12 @@ class BacktestConfig:
     cost_bps: float = 5.0
     slippage_bps: float = 2.0
     risk_free_rate: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.cost_bps < 0.0:
+            raise ValueError("cost_bps must be non-negative")
+        if self.slippage_bps < 0.0:
+            raise ValueError("slippage_bps must be non-negative")
 
     @property
     def total_cost_rate(self) -> float:
@@ -60,6 +67,8 @@ class BacktestEngine:
     def run(self, prices: pd.DataFrame, strategy: Strategy) -> BacktestResult:
         if prices.empty or len(prices) < 2:
             raise ValueError("prices DataFrame must have at least 2 rows")
+        if not np.isfinite(prices.to_numpy(dtype=float)).all():
+            raise ValueError("prices must contain only finite values")
 
         asset_returns = prices.pct_change().fillna(0.0)
         raw_weights = strategy.generate_weights(prices)
@@ -68,6 +77,8 @@ class BacktestEngine:
             prices.index
         ):
             raise ValueError("strategy weights must match prices index and columns")
+        if not np.isfinite(raw_weights.to_numpy(dtype=float)).all():
+            raise ValueError("strategy weights must contain only finite values")
 
         # Shift by 1 bar so signal computed at close t executes on return from t to t+1.
         exec_weights = raw_weights.shift(1).fillna(0.0)
