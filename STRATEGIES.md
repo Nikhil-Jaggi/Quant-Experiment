@@ -9,7 +9,8 @@ Each ISO week focuses on designing, refining, stress-testing, and benchmarking o
   - [x] Cointegrated multi-asset market generator (`generate_cointegrated_market`) with OU spreads & decoys
   - [x] Refined pairs trading (252d formation, 42d Z-score, half-life filter, disjoint pairs, persistent `stop_z` cooldown, independent frozen per-pair sizing, & DD brake)
   - [x] Cost sensitivity sweep, walk-forward OOS validation, parameter stability grid, 6-seed Monte Carlo, & `CompositeStrategy` W01+W02 orthogonal blend
-  - [x] Publish Week 02 research tearsheet & update `LEADERBOARD.md`
+  - [x] Extract shared causal risk controls (`quantforge.risk.controls`), reserve open-pair assets before flat slots, & vectorize batched ADF
+  - [x] Publish Week 02 research tearsheet, SVG chart, & update `LEADERBOARD.md`
 
 ## Completed Archive
 

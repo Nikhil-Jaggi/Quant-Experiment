@@ -33,13 +33,13 @@ flowchart LR
 | **01** | **Cross-Sectional Momentum (Refined)** | Long/Short Equity | **Completed** | **+7.30%** | **+1.274** | **-5.27%** | Biweekly + rank buffer + inv-vol + 6% vol target + `-6%` DD brake (`10.2x` turn) |
 | **02** | **Cointegrated Pairs (Baseline)** | Stat-Arb | Baseline | +2.64% *(Coint)* | +0.641 | -4.97% | 126d Engle-Granger (`p<0.05`, `entry_z=2.0`, `exit_z=0.5`, `14.7x` turn) |
 | **02** | **Cointegrated Pairs (Refined)** | Stat-Arb | **Completed** | **+4.74%** *(Coint)* | **+1.719** | **-3.39%** | 252d EG + `p<0.02` + `42d` Z + half-life `[2,20]` + frozen per-pair sizing (`10.1x` turn) |
-| **01+02** | **Orthogonal Blend (50/50 W01+W02)** | Composite | **Active** | **+3.42%** *(Stress)* | **+1.136** | **-3.61%** | `CompositeStrategy` netted trend + stat-arb sleeve blend |
+| **01+02** | **Orthogonal Blend (50/50 W01+W02)** | Composite | **Completed** | **+3.42%** *(Stress)* | **+1.136** | **-3.61%** | `CompositeStrategy` netted trend + stat-arb sleeve blend |
 | **03** | Vol-Targeted Trend Following | Time-Series Mom. | Queued | — | — | — | Volatility-scaled directional trend signals |
 | **04** | Hierarchical Risk Parity (HRP) | Portfolio Opt. (OR) | Queued | — | — | — | Clustering-based risk allocation + regime filter |
 | **05** | Kalman Filter Mean Reversion | Adaptive Stat-Arb | Queued | — | — | — | Dynamic online hedge-ratio estimation |
 | **06** | Ledoit-Wolf Min-Variance | Portfolio Opt. (OR) | Queued | — | — | — | Shrinkage covariance defensive portfolio |
 | **07** | Black-Litterman + Momentum | Bayesian Allocation | Queued | — | — | — | Equilibrium prior blended with quant views |
-| **08** | Purged Walk-Forward ML | Applied ML | Queued | — | — | — | No-lookahead cross-validated signal combiner |
+| **08** | Short-Term Liquidity Reversal | Mean Reversion | Queued | — | — | — | Short-term liquidity reversal with turnover penalty |
 
 *Full 16-week backlog in [STRATEGIES.md](STRATEGIES.md) · Standardized benchmark table in [LEADERBOARD.md](LEADERBOARD.md).*
 
@@ -81,6 +81,7 @@ Before treating any backtest as live-tradable, keep these real-world constraints
 4. **Shorting & Borrow Costs**: Real-world short legs incur stock-borrow fees, recall risk, and margin financing costs not captured by flat bps commissions alone.
 5. **Reproducible Synthetic vs. Live Market Data**: Our CI suite uses deterministic multi-regime simulations so every PR is reproducible offline with zero data-vendor lock-in; live historical equity validation and walk-forward splits are tracked as explicit roadmap milestones.
 6. **Lookahead Bias Prevention**: `BacktestEngine` enforces a strict 1-bar execution shift (`weights.shift(1)`) so signals computed at day $t$'s close can only trade on day $t+1$'s return.
+7. **Cointegration Structural-Break Risk**: Statistical relationships discovered in a formation window can break out of equilibrium; strict p-value thresholds, OU half-life bounds, disjoint pair reservation, and persistent `stop_z` cooldowns are critical to cap divergence losses.
 
 ---
 
@@ -110,10 +111,10 @@ quantforge/
 ├── reports/                  # Machine-readable JSON benchmark outputs
 ├── scripts/                  # Reproducible benchmark & chart runners
 ├── src/quantforge/
-│   ├── data/                 # Correlated multi-asset & multi-regime generators
-│   ├── strategies/           # Strategy-of-the-Week modules + Buy & Hold benchmark
-│   ├── backtest/             # Lookahead-free backtest engine with costs & slippage
-│   ├── risk/                 # Sharpe, Sortino, Calmar, Max DD, VaR / CVaR
+│   ├── data/                 # Correlated multi-asset, cointegrated, & multi-regime generators
+│   ├── strategies/           # Weekly strategies, Buy & Hold benchmark, & CompositeStrategy
+│   ├── backtest/             # Lookahead-free backtest engine, cost sweeps, & walk-forward OOS
+│   ├── risk/                 # Sharpe, Sortino, Calmar, Max DD, VaR/CVaR, & causal risk controls
 │   └── optimization/         # Operations Research & portfolio solvers
 ├── tests/                    # Automated pytest suite
 ├── LEADERBOARD.md            # Unified strategy comparison table
