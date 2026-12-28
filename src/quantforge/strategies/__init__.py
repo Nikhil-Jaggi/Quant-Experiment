@@ -11,6 +11,7 @@ from quantforge.strategies.week02_pairs import (
     select_cointegrated_pairs,
 )
 from quantforge.strategies.week03_tsmom import TimeSeriesMomentum
+from quantforge.strategies.week04_hrp import HierarchicalRiskParityStrategy
 
 __all__ = [
     "BuyAndHoldBenchmark",
@@ -18,6 +19,7 @@ __all__ = [
     "CompositeStrategy",
     "CrossSectionalMomentum",
     "EngleGrangerResult",
+    "HierarchicalRiskParityStrategy",
     "Strategy",
     "TimeSeriesMomentum",
     "engle_granger_test",
