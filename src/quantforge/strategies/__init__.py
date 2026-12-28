@@ -10,6 +10,7 @@ from quantforge.strategies.week02_pairs import (
     engle_granger_test,
     select_cointegrated_pairs,
 )
+from quantforge.strategies.week03_tsmom import TimeSeriesMomentum
 
 __all__ = [
     "BuyAndHoldBenchmark",
@@ -18,6 +19,7 @@ __all__ = [
     "CrossSectionalMomentum",
     "EngleGrangerResult",
     "Strategy",
+    "TimeSeriesMomentum",
     "engle_granger_test",
     "select_cointegrated_pairs",
 ]

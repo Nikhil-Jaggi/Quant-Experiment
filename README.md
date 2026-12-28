@@ -34,7 +34,10 @@ flowchart LR
 | **02** | **Cointegrated Pairs (Baseline)** | Stat-Arb | Baseline | +2.64% *(Coint)* | +0.641 | -4.97% | 126d Engle-Granger (`p<0.05`, `entry_z=2.0`, `exit_z=0.5`, `14.7x` turn) |
 | **02** | **Cointegrated Pairs (Refined)** | Stat-Arb | **Completed** | **+4.74%** *(Coint)* | **+1.719** | **-3.39%** | 252d EG + `p<0.02` + `42d` Z + half-life `[2,20]` + frozen per-pair sizing (`10.1x` turn) |
 | **01+02** | **Orthogonal Blend (50/50 W01+W02)** | Composite | **Completed** | **+3.42%** *(Stress)* | **+1.136** | **-3.61%** | `CompositeStrategy` netted trend + stat-arb sleeve blend |
-| **03** | Vol-Targeted Trend Following | Time-Series Mom. | Queued | — | — | — | Volatility-scaled directional trend signals |
+| **03** | **Time-Series Momentum (Baseline)** | Trend Following | Baseline | -1.94% *(Stress)* | -0.359 | -10.57% | 126d daily sign TSMOM (`60d` vol, `16.0x` turn) |
+| **03** | **Time-Series Momentum (Refined)** | Trend Following | **Completed** | **+3.85%** *(Stress)* | **+0.860** | **-5.63%** | `(42,84,126)` EWMA `tanh` + hysteresis + `8%` vol target (`5.5x` turn) |
+| **01+03** | **Momentum Duo (50/50 W01+W03)** | Composite | **Completed** | **+5.65%** *(Stress)* | **+1.416** | **-3.58%** | X-Sec + Time-Series momentum diversification (`+0.19` corr) |
+| **01+02+03** | **All-Weather (25/50/25 W01+W02+W03)** | Composite | **Completed** | **+2.61%** *(Stress)* | **+1.220** | **-3.25%** | Positive across Stress, GBM, & Coint panels (`<= 3.25%` Max DD) |
 | **04** | Hierarchical Risk Parity (HRP) | Portfolio Opt. (OR) | Queued | — | — | — | Clustering-based risk allocation + regime filter |
 | **05** | Kalman Filter Mean Reversion | Adaptive Stat-Arb | Queued | — | — | — | Dynamic online hedge-ratio estimation |
 | **06** | Ledoit-Wolf Min-Variance | Portfolio Opt. (OR) | Queued | — | — | — | Shrinkage covariance defensive portfolio |
@@ -71,6 +74,17 @@ Evaluated on a 3-year cointegrated panel (20 assets: 6 true cointegrated pairs w
 
 ---
 
+## Week 03 Highlight: Time-Series Momentum (Multi-Horizon Trend Following)
+
+![Week 03 Time-Series Momentum Equity Curve](assets/week03_tsmom_equity.svg)
+
+Evaluated on the 3-year Multi-Regime Stress panel (Year 1 Bull Rally → Year 2 Rate-Hike Bear + `-9%` Flash Crash → Year 3 Dispersion + V-Reversal, 7 bps friction):
+- **Week 03 Refined TSMOM** delivered **+3.85% CAGR** (**+0.860 Sharpe**, **-5.63% Max DD**, **5.48x** turnover, **77.88 bps** breakeven cost), finishing **positive in all 3 regimes** (`+2.60%` Bull, `+6.85%` Bear Crash, `+2.17%` V-Reversal) vs. **-1.94% CAGR** (`-0.359` Sharpe, `-10.57%` Max DD, `16.04x` turn) for the daily 126d Baseline and **-4.35% CAGR** (`-32.66%` Max DD) for Buy-and-Hold.
+- **6-Seed Monte Carlo & Parameter Stability**: Achieved **+5.33% CAGR** (**+0.922 Sharpe**, **-6.71% Max DD**, `4.92x` turn) across 6 multi-regime seeds (`+0.399` Walk-Forward OOS Sharpe, 6/6 stability grid configurations profitable).
+- **Momentum Style Diversification & 3-Sleeve All-Weather**: With only `+0.190` correlation to Week 01 Cross-Sectional Momentum, the **50/50 W01+W03 Momentum Duo** lifted Multi-Regime Sharpe to **`+1.416`** (`-3.58%` Max DD), while the **All-Weather 25/50/25 (W01+W02+W03)** blend stayed positive across every universe (**+2.61%** Multi-Regime / **+0.22%** Std GBM / **+1.23%** Coint, all `<= 3.25%` Max DD). See [Week 03 Research Tearsheet](docs/strategies/week03_tsmom_findings.md).
+
+---
+
 ## Things You Should Consider (Practical Quant Caveats)
 
 Before treating any backtest as live-tradable, keep these real-world constraints in mind:
@@ -82,6 +96,7 @@ Before treating any backtest as live-tradable, keep these real-world constraints
 5. **Reproducible Synthetic vs. Live Market Data**: Our CI suite uses deterministic multi-regime simulations so every PR is reproducible offline with zero data-vendor lock-in; live historical equity validation and walk-forward splits are tracked as explicit roadmap milestones.
 6. **Lookahead Bias Prevention**: `BacktestEngine` enforces a strict 1-bar execution shift (`weights.shift(1)`) so signals computed at day $t$'s close can only trade on day $t+1$'s return.
 7. **Cointegration Structural-Break Risk**: Statistical relationships discovered in a formation window can break out of equilibrium; strict p-value thresholds, OU half-life bounds, disjoint pair reservation, and persistent `stop_z` cooldowns are critical to cap divergence losses.
+8. **Trend-Following Whipsaw vs. Regime Persistence**: Time-series momentum thrives in persistent bull/bear macro cycles (`+0.922` 6-seed Multi-Regime Sharpe) but bleeds slowly in pure random-walk or mean-reverting universes; multi-horizon smoothing, hysteresis deadbands, and blending with mean-reversion sleeves (`CompositeStrategy`) mitigate flat-market drag.
 
 ---
 
@@ -99,6 +114,7 @@ pytest -v
 # Regenerate benchmarks, walk-forward validation, & visual SVG charts
 python scripts/run_week01_benchmark.py
 python scripts/run_week02_benchmark.py
+python scripts/run_week03_benchmark.py
 python scripts/run_regime_report.py
 ```
 

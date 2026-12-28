@@ -4,6 +4,15 @@ Each ISO week focuses on designing, refining, stress-testing, and benchmarking o
 
 ## Active Week
 
+- **Week 03 (`completed`)**: Time-Series Momentum (Volatility-Targeted Trend Following)
+  - [x] `TimeSeriesMomentum` strategy (`quantforge.strategies.week03_tsmom`) supporting baseline MOP sign-trend and refined multi-horizon EWMA vol-normalized trend following
+  - [x] Continuous `tanh(z)` trend ensemble `(42, 84, 126)` + hysteresis deadband (`entry=0.25`, `exit=0.10`) + weekly rebalance & trade buffer (`min_weight_change=0.01`)
+  - [x] Causal portfolio vol targeting (`target_vol=8%`) & `-6%` drawdown circuit-breaker (`quantforge.risk.controls`)
+  - [x] Cost sweep, walk-forward OOS validation, parameter stability grid, 6-seed Monte Carlo, & `CompositeStrategy` W01+W03 / 3-sleeve All-Weather blends
+  - [x] Publish Week 03 research tearsheet, SVG chart, & update `LEADERBOARD.md`
+
+## Completed Archive
+
 - **Week 02 (`completed`)**: Statistical Arbitrage — Cointegrated Pairs Trading (Engle-Granger + z-score entry/exit)
   - [x] Pure NumPy/SciPy two-step Engle-Granger cointegration & MacKinnon finite-sample p-value engine
   - [x] Cointegrated multi-asset market generator (`generate_cointegrated_market`) with OU spreads & decoys
@@ -11,8 +20,6 @@ Each ISO week focuses on designing, refining, stress-testing, and benchmarking o
   - [x] Cost sensitivity sweep, walk-forward OOS validation, parameter stability grid, 6-seed Monte Carlo, & `CompositeStrategy` W01+W02 orthogonal blend
   - [x] Extract shared causal risk controls (`quantforge.risk.controls`), reserve open-pair assets before flat slots, & vectorize batched ADF
   - [x] Publish Week 02 research tearsheet, SVG chart, & update `LEADERBOARD.md`
-
-## Completed Archive
 
 - **Week 01 (`completed`)**: Cross-Sectional Momentum (12-1 / 6-1 skip-month)
   - [x] Baseline long-short rank momentum strategy + unit tests
@@ -23,7 +30,6 @@ Each ISO week focuses on designing, refining, stress-testing, and benchmarking o
 
 ## Upcoming Queue
 
-- **Week 03 (`queued`)**: Time-Series Momentum (Volatility-Targeted Trend Following)
 - **Week 04 (`queued`)**: Hierarchical Risk Parity (HRP) with Macro Volatility Regime Filter
 - **Week 05 (`queued`)**: Dynamic Hedge-Ratio Mean Reversion (Kalman Filter)
 - **Week 06 (`queued`)**: Minimum-Variance Portfolio with Ledoit-Wolf Shrinkage Covariance
