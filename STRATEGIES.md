@@ -5,9 +5,9 @@ Each ISO week focuses on designing, refining, stress-testing, and benchmarking o
 ## Active Week
 
 - **Week 04 (`completed`)**: Hierarchical Risk Parity (HRP) with Macro Volatility Regime Filter
-  - [x] Operations Research HRP solver (`quantforge.optimization.hrp`) with correlation-distance clustering (`single`, `complete`, `average`, `ward`), quasi-diagonalization, recursive bisection, box caps, and pure-NumPy analytical Ledoit-Wolf shrinkage
+  - [x] Operations Research HRP solver (`quantforge.optimization.hrp`) with correlation-distance clustering (`single`, `complete`, `average`, `ward`), quasi-diagonalization, recursive bisection (`variance` & `semivariance`), box caps, and pure-NumPy analytical Ledoit-Wolf & shrunk-EWMA covariance shrinkage
   - [x] `HierarchicalRiskParityStrategy` (`quantforge.strategies.week04_hrp`) supporting classic López de Prado HRP baseline and refined regime-filtered portfolio construction
-  - [x] Causal Macro Volatility & Correlation Stress Regime Filter (`short/long` vol ratio, `high_vol` ceiling, `mean_corr` breakdown) + causal `8%` vol targeting & `-6%` drawdown circuit-breaker
+  - [x] Causal Macro Volatility & Correlation Stress Regime Filter (`short/long` vol ratio, `high_vol` ceiling, `mean_corr` breakdown) + daily crash-guard (`regime_guard_drop=0.10`) + causal `8%` vol targeting & `-6%` drawdown circuit-breaker
   - [x] Cost sweep, walk-forward OOS validation, linkage/threshold stability grid, 6-seed Monte Carlo, & 4-sleeve `All-Weather` blend
   - [x] Publish Week 04 research tearsheet, SVG chart, & update `LEADERBOARD.md`
 

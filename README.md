@@ -39,9 +39,9 @@ flowchart LR
 | **01+03** | **Momentum Duo (50/50 W01+W03)** | Composite | **Completed** | **+5.65%** *(Stress)* | **+1.416** | **-3.58%** | X-Sec + Time-Series momentum diversification (`+0.19` corr) |
 | **01+02+03** | **All-Weather (25/50/25 W01+W02+W03)** | Composite | **Completed** | **+2.61%** *(Stress)* | **+1.220** | **-3.25%** | Positive across Stress, GBM, & Coint panels (`<= 3.25%` Max DD) |
 | **04** | **HRP (Baseline, Pure Long-Only)** | Portfolio Opt. (OR) | Baseline | -4.91% *(Stress)* | -0.273 | -32.69% | 126d sample cov + single linkage (`2.60x` turn) |
-| **04** | **HRP + Macro Vol Regime Filter (Refined)** | Portfolio Opt. (OR) | **Completed** | **+2.85%** *(Stress)* | **+0.573** | **-7.25%** | Ledoit-Wolf + Ward + Vol/Corr Regime Filter + `8%` vol target (`3.86x` turn) |
-| **01+04** | **Momentum + HRP (50/50 W01+W04)** | Composite | **Completed** | **+5.16%** *(Stress)* | **+1.351** | **-3.44%** | `-0.019` corr between W01 & W04 (`-3.44%` Max DD) |
-| **01..04** | **All-Weather 4-Sleeve (20/40/20/20)** | Composite | **Completed** | **+2.71%** *(Stress)* | **+1.299** | **-3.21%** | Lower Max DD & turnover across all 3 universes (`<= 3.21%` DD) |
+| **04** | **HRP + Macro Vol Regime Filter (Refined)** | Portfolio Opt. (OR) | **Completed** | **+2.91%** *(Stress)* | **+0.590** | **-7.02%** | Ledoit-Wolf + Ward + Vol/Corr Regime Guard + `8%` vol target (`3.90x` turn) |
+| **01+04** | **Momentum + HRP (50/50 W01+W04)** | Composite | **Completed** | **+5.19%** *(Stress)* | **+1.364** | **-3.37%** | `-0.021` corr between W01 & W04 (`-3.37%` Max DD) |
+| **01..04** | **All-Weather 4-Sleeve (20/40/20/20)** | Composite | **Completed** | **+2.72%** *(Stress)* | **+1.309** | **-3.21%** | Lower Max DD & turnover across all 3 universes (`<= 3.21%` DD) |
 | **05** | Kalman Filter Mean Reversion | Adaptive Stat-Arb | Queued | — | — | — | Dynamic online hedge-ratio estimation |
 | **06** | Ledoit-Wolf Min-Variance | Portfolio Opt. (OR) | Queued | — | — | — | Shrinkage covariance defensive portfolio |
 | **07** | Black-Litterman + Momentum | Bayesian Allocation | Queued | — | — | — | Equilibrium prior blended with quant views |
@@ -93,9 +93,9 @@ Evaluated on the 3-year Multi-Regime Stress panel (Year 1 Bull Rally → Year 2 
 ![Week 04 Hierarchical Risk Parity Equity Curve](assets/week04_hrp_equity.svg)
 
 Evaluated on the 3-year Multi-Regime Stress panel (`seed=42`, 7 bps friction) using `quantforge.optimization.hrp` (Ledoit-Wolf shrinkage + Ward clustering + recursive bisection):
-- **Week 04 Refined HRP** delivered **+2.85% CAGR** (**+0.573 Sharpe**, **-7.25% Max DD**, **3.86x** turnover, **83.06 bps** breakeven cost) vs. **-4.91% CAGR** (`-0.273` Sharpe, `-32.69%` Max DD, `2.60x` turn) for pure fully-invested HRP Baseline and **-4.35% CAGR** (`-32.66%` Max DD) for Buy-and-Hold.
-- **6-Seed Monte Carlo & Parameter Stability**: Cut 6-seed Multi-Regime mean Max DD by **73%** (`-39.13%` → **`-10.61%`**, flipping mean CAGR from `-8.57%` to **`+0.92%`**), achieved **+1.79% OOS CAGR** (`+0.285` OOS Sharpe, `-6.45%` OOS Max DD) in walk-forward validation, and stayed profitable across **6/6** linkage/correlation configurations (`+0.579` to `+0.708` Sharpe).
-- **4-Sleeve All-Weather (`20% W01 + 40% W02 + 20% W03 + 20% W04`)**: Adding HRP lifted Multi-Regime Sharpe to **`+1.299`** (`+2.71%` CAGR) while lowering Max Drawdown across **every universe** (**-3.21%** Multi-Regime / **-2.61%** Std GBM / **-2.26%** Coint) and cutting annual turnover to `4.37x`–`6.43x`. See [Week 04 Research Tearsheet](docs/strategies/week04_hrp_findings.md).
+- **Week 04 Refined HRP** delivered **+2.91% CAGR** (**+0.590 Sharpe**, **-7.02% Max DD**, **3.90x** turnover, **83.92 bps** breakeven cost) vs. **-4.91% CAGR** (`-0.273` Sharpe, `-32.69%` Max DD, `2.60x` turn) for pure fully-invested HRP Baseline and **-4.35% CAGR** (`-32.66%` Max DD) for Buy-and-Hold.
+- **6-Seed Monte Carlo & Parameter Stability**: Cut 6-seed Multi-Regime mean Max DD by **73%** (`-39.13%` → **`-10.55%`**, flipping mean CAGR from `-8.57%` to **`+0.96%`**), achieved **+1.96% OOS CAGR** (**+0.311** OOS Sharpe, **-6.26%** OOS Max DD) in walk-forward validation, and stayed profitable across **6/6** linkage/correlation configurations (`+0.569` to `+0.719` Sharpe).
+- **4-Sleeve All-Weather (`20% W01 + 40% W02 + 20% W03 + 20% W04`)**: Adding HRP lifted Multi-Regime Sharpe to **`+1.309`** (`+2.72%` CAGR) while lowering Max Drawdown across **every universe** (**-3.21%** Multi-Regime / **-2.61%** Std GBM / **-2.25%** Coint) and cutting annual turnover to `4.40x`–`6.43x`. See [Week 04 Research Tearsheet](docs/strategies/week04_hrp_findings.md).
 
 ---
 

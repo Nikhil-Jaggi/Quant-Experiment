@@ -10,10 +10,12 @@ from scipy.cluster.hierarchy import leaves_list, linkage
 from scipy.spatial.distance import squareform
 
 LinkageMethod = Literal["single", "complete", "average", "ward"]
-CovMethod = Literal["sample", "ewma", "ledoit_wolf"]
+CovMethod = Literal["sample", "ewma", "ledoit_wolf", "shrunk_ewma"]
+RiskMeasure = Literal["variance", "semivariance"]
 
 VALID_LINKAGE_METHODS: tuple[str, ...] = ("single", "complete", "average", "ward")
-VALID_COV_METHODS: tuple[str, ...] = ("sample", "ewma", "ledoit_wolf")
+VALID_COV_METHODS: tuple[str, ...] = ("sample", "ewma", "ledoit_wolf", "shrunk_ewma")
+VALID_RISK_MEASURES: tuple[str, ...] = ("variance", "semivariance")
 
 
 @dataclass(frozen=True)
@@ -114,6 +116,42 @@ def estimate_covariance(
         np.fill_diagonal(cov, diag)
         return cov, None
 
+    if method == "shrunk_ewma":
+        span = ewma_span if ewma_span is not None else max(2, n_obs // 2)
+        if span < 2:
+            raise ValueError("ewma_span must be at least 2")
+        alpha = 2.0 / (float(span) + 1.0)
+        exponents = np.arange(n_obs - 1, -1, -1, dtype=float)
+        raw_w = (1.0 - alpha) ** exponents
+        weights = raw_w / np.sum(raw_w)
+        t_eff = max(2.0, 1.0 / float(np.sum(weights**2)))
+        mean_vec = np.sum(x * weights[:, None], axis=0, keepdims=True)
+        centered = x - mean_vec
+        sample_cov = (centered * weights[:, None]).T @ centered
+        sample_cov = 0.5 * (sample_cov + sample_cov.T)
+
+        if n_assets == 1:
+            cov_1 = np.maximum(sample_cov, min_var)
+            return cov_1, 0.0
+
+        mu = float(np.trace(sample_cov)) / float(n_assets)
+        target = mu * np.eye(n_assets, dtype=float)
+        delta = float(np.sum((sample_cov - target) ** 2)) / float(n_assets)
+        if delta <= 1e-16:
+            diag = np.clip(np.diag(sample_cov), min_var, None)
+            np.fill_diagonal(sample_cov, diag)
+            return sample_cov, 1.0
+
+        sq = centered**2
+        phi_mat = ((sq * weights[:, None]).T @ sq) - sample_cov**2
+        phi = float(np.sum(phi_mat)) / (t_eff * float(n_assets))
+        shrinkage = float(np.clip(phi / delta, 0.0, 1.0))
+        shrunk = shrinkage * target + (1.0 - shrinkage) * sample_cov
+        shrunk = 0.5 * (shrunk + shrunk.T)
+        diag = np.clip(np.diag(shrunk), min_var, None)
+        np.fill_diagonal(shrunk, diag)
+        return shrunk, shrinkage
+
     # Standard unbiased sample covariance
     centered = x - np.mean(x, axis=0, keepdims=True)
     cov = (centered.T @ centered) / float(n_obs - 1)
@@ -158,7 +196,7 @@ def _apply_max_weight_cap(weights: np.ndarray, max_weight: float) -> np.ndarray:
             break
         capped |= over
         w[capped] = max_weight
-        remaining_mass = 1.0 - float(np.sum(w[capped]))
+        remaining_mass = max(0.0, 1.0 - float(np.sum(w[capped])))
         free = ~capped
         free_sum = float(np.sum(w[free]))
         if free_sum > 1e-12:
@@ -176,6 +214,7 @@ def compute_hrp_weights(
     linkage_method: LinkageMethod = "single",
     max_weight: float | None = None,
     shrinkage_intensity: float | None = None,
+    risk_cov: np.ndarray | None = None,
 ) -> HRPResult:
     """Compute Hierarchical Risk Parity (Lopez de Prado 2016) weights from a covariance matrix.
 
@@ -183,7 +222,8 @@ def compute_hrp_weights(
     1. Convert covariance matrix to correlation distance ``d_ij = sqrt(0.5 * (1 - rho_ij))``.
     2. Build agglomerative hierarchical clustering tree via ``scipy.cluster.hierarchy.linkage``.
     3. Quasi-diagonalize covariance matrix using leaf seriation ordering.
-    4. Recursively bisect ordered clusters, allocating risk by inverse cluster variance.
+    4. Recursively bisect ordered clusters, allocating risk by inverse cluster variance
+       (measured via ``risk_cov`` when provided, otherwise ``cov``).
     5. Optionally project onto ``w_i <= max_weight`` while preserving ``sum(w) = 1.0``.
     """
     if linkage_method not in VALID_LINKAGE_METHODS:
@@ -197,8 +237,16 @@ def compute_hrp_weights(
         raise ValueError("cov must have at least 1 asset")
 
     cov_sym = 0.5 * (cov_arr + cov_arr.T)
-    diag = np.clip(np.diag(cov_sym), 1e-12, None)
-    np.fill_diagonal(cov_sym, diag)
+    np.fill_diagonal(cov_sym, np.clip(np.diag(cov_sym), 1e-12, None))
+
+    if risk_cov is None:
+        risk_sym = cov_sym
+    else:
+        r_arr = np.asarray(risk_cov, dtype=float)
+        if r_arr.shape != cov_arr.shape:
+            raise ValueError("risk_cov must match cov shape")
+        risk_sym = 0.5 * (r_arr + r_arr.T)
+        np.fill_diagonal(risk_sym, np.clip(np.diag(risk_sym), 1e-12, None))
 
     if n_assets == 1:
         return HRPResult(
@@ -226,8 +274,8 @@ def compute_hrp_weights(
             split = len(cluster) // 2
             left = cluster[:split]
             right = cluster[split:]
-            var_left = _cluster_variance(cov_sym, left)
-            var_right = _cluster_variance(cov_sym, right)
+            var_left = _cluster_variance(risk_sym, left)
+            var_right = _cluster_variance(risk_sym, right)
             total_var = var_left + var_right
             alpha = 0.5 if total_var <= 1e-16 else 1.0 - var_left / total_var
             weights[left] *= alpha
@@ -259,12 +307,29 @@ def hrp_allocate(
     linkage_method: LinkageMethod = "single",
     ewma_span: int | None = None,
     max_weight: float | None = None,
+    risk_measure: RiskMeasure = "variance",
 ) -> HRPResult:
-    """Estimate covariance from ``returns`` and return Hierarchical Risk Parity weights."""
+    """Estimate covariance from ``returns`` and return Hierarchical Risk Parity weights.
+
+    When ``risk_measure="semivariance"``, clustering still uses the full-sample
+    correlation distance while recursive bisection allocates risk using an equal
+    blend of full covariance and downside semi-covariance (``2 * E[r_- r_-^T]``).
+    """
+    if risk_measure not in VALID_RISK_MEASURES:
+        raise ValueError(f"risk_measure must be one of {VALID_RISK_MEASURES}")
+
     cov, shrinkage = estimate_covariance(returns, method=cov_method, ewma_span=ewma_span)
+    risk_cov: np.ndarray | None = None
+    if risk_measure == "semivariance":
+        x = np.asarray(returns, dtype=float)
+        neg = np.minimum(x, 0.0)
+        semi_cov = (2.0 * (neg.T @ neg)) / float(max(1, x.shape[0]))
+        semi_cov = 0.5 * (semi_cov + semi_cov.T)
+        risk_cov = 0.5 * cov + 0.5 * semi_cov
     return compute_hrp_weights(
         cov=cov,
         linkage_method=linkage_method,
         max_weight=max_weight,
         shrinkage_intensity=shrinkage,
+        risk_cov=risk_cov,
     )
